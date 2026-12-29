@@ -7,9 +7,9 @@
     <title>OpenDraw</title>
     <link rel="icon" href="/opendraw-icon.png" />
     <link rel="preload" href="/vendor/Manrope.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=259f4715d82f" />
+    <link rel="stylesheet" href="./style.css?v=c1af43f5bfa6" />
 
-    <script type="module" src="./app.js?v=259f4715d82f"></script>
+    <script type="module" src="./app.js?v=c1af43f5bfa6"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -17,6 +17,14 @@
         <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
       </symbol>
       <symbol id="frame" viewBox="0 0 24 24"><path d="M7 2v20M17 2v20M2 7h20M2 17h20" /></symbol>
+      <symbol id="stack" viewBox="0 0 24 24">
+        <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+      </symbol>
+      <symbol id="layerGroup" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/>
+        <path d="M8 8h8v8H8z" />
+      </symbol>
+      <symbol id="layerUp" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></symbol>
       <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
       <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
       <symbol id="star" viewBox="0 0 24 24">
@@ -148,14 +156,36 @@
       <template id="frameTemplate">
         <div class="frameControls">
           <input class="frameName" aria-label="Frame name" maxlength="80" autocomplete="off" hidden />
-          <button
-            class="settings"
-            aria-label="Frame settings"
-            title="Frame size, aspect ratio and scene direction"
-          >
-            <span></span><svg><use href="#sliders" /></svg>
+          <div class="frameTabs glass" role="tablist" hidden>
+            <button role="tab" data-tab="drawing" aria-label="Drawing" title="Drawing">
+              <svg aria-hidden="true"><use href="#pencil" /></svg><span>Drawing</span>
+            </button>
+            <button role="tab" data-tab="render" aria-label="Render" title="Render">
+              <svg aria-hidden="true"><use href="#star" /></svg><span>Render</span>
+            </button>
+          </div>
+          <div class="frameActions">
+            <button class="deleteRender" title="Delete render" aria-label="Delete render" hidden>
+              <svg><use href="#trash" /></svg>
+            </button>
+            <button class="inspect" title="Expand render" aria-label="Expand render" hidden>
+              <svg><use href="#expand" /></svg>
+            </button>
+            <button
+              class="settings"
+              aria-label="Frame settings"
+              title="Frame size, aspect ratio and scene direction"
+            >
+              <span></span><svg><use href="#sliders" /></svg>
+            </button>
+          </div>
+          <button class="glass download" title="Download image" hidden>
+            <svg aria-hidden="true"><use href="#download" /></svg>
           </button>
           <form class="dock glass">
+            <button type="button" class="base" aria-label="Use for edits" aria-pressed="false" hidden>
+              <span class="switch"></span><span>Use for edits</span>
+            </button>
             <button
               type="button"
               class="imageType"
@@ -176,20 +206,6 @@
             </button>
           </form>
         </div>
-        <section class="result" aria-label="Latest render" hidden>
-          <div class="resultTitle">
-            <svg><use href="#star" /></svg><span></span>
-          </div>
-          <button class="deleteRender" title="Delete render" aria-label="Delete render">
-            <svg><use href="#trash" /></svg>
-          </button>
-          <button class="inspect" title="Expand render" aria-label="Expand render">
-            <svg><use href="#expand" /></svg>
-          </button>
-          <button class="base glass" aria-pressed="false" title="Include this render when regenerating">
-            <span class="switch"></span><span>Use for edits</span>
-          </button>
-        </section>
       </template>
       <div id="frameLayers"></div>
       <span id="phase" role="status"></span>
@@ -273,6 +289,21 @@
       </div>
       <div id="hint" role="status" hidden></div>
       <aside id="inspector" class="glass" aria-label="Object properties" hidden></aside>
+      <aside id="layersPanel" class="glass" aria-label="Layers">
+        <div class="layerHeader">
+          <button id="toggleLayers" aria-expanded="true" aria-controls="layerList" title="Hide layers">
+            <svg aria-hidden="true"><use href="#stack"/></svg>Layers<svg aria-hidden="true"><use href="#chevron"/></svg>
+          </button>
+          <button id="layerForward" aria-label="Move forward" aria-keyshortcuts="]" title="Move forward (])" disabled>
+            <svg aria-hidden="true"><use href="#layerUp"/></svg>
+          </button>
+          <button id="layerBackward" aria-label="Move backward" aria-keyshortcuts="[" title="Move backward ([)" disabled>
+            <svg aria-hidden="true"><use href="#layerUp"/></svg>
+          </button>
+        </div>
+        <div id="layerList" role="tree" aria-label="Layers by frame" aria-multiselectable="true"></div>
+        <span id="layerStatus" role="status"></span>
+      </aside>
       <section id="panel" role="dialog" hidden></section>
       <section id="historyPanel" role="dialog" aria-label="Version history" hidden></section>
       <div id="modGhost" class="glass" hidden>
@@ -316,6 +347,8 @@
   <article><section>
     <h2>Try the canvas</h2>
     <p>Drag an object or a light to move it. Use the pencil to sketch a shape, then select it and tap + to add a tag and description.</p>
+    <p>In Layers, click a frame name to select it. Use the chevron to show or hide its contents. Drag a layer up to bring it forward.</p>
+    <p>On the Red Sail frame, switch between Drawing and Render to see the prepared example. Your edits only change the drawing.</p>
     <p>Drop a photo to create a Mod. Drag its dot to an object or frame. Drag the arrowhead to a new target, or drop it on empty canvas outside a frame to disconnect.</p>
     <p>Export a sketch as a PNG, or add a blank canvas with the plus at the top. Changes and imported images stay in this browser.</p>
     <p>You can draw here for free. In the Mac app, sign in with ChatGPT to generate images using your Codex allowance.</p>

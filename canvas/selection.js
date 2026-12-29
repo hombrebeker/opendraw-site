@@ -1,4 +1,5 @@
-import { connectable, groupMembers, groupOf, isLight, palette } from '../scene.js?v=259f4715d82f';
+import { connectable, groupMembers, groupOf, isLight, palette, setLayerOrder, stackedNodes } from '../scene.js?v=c1af43f5bfa6';
+import { layerTree, packGroup, selectedLayers, siblings } from './layer-tree.js?v=c1af43f5bfa6';
 import {
   center,
   frameBox,
@@ -8,7 +9,7 @@ import {
   pixelBox,
   rotate,
   rotatedBounds,
-} from '../geometry.js?v=259f4715d82f';
+} from '../geometry.js?v=c1af43f5bfa6';
 
 const all = (s) => [...s.items, ...s.photos];
 export function expandGroups(scene, nodes) {
@@ -33,6 +34,29 @@ export function regroup(nodes, ungroup) {
   return true;
 }
 
+// A Layers selection may be inside another group. Edit only the selected
+// branch and leave the outer tags and reference targets intact.
+export function groupSelection(scene, nodes, ungroup, focus) {
+  if (nodes.length < 2) return false;
+  const rows = selectedLayers(layerTree(scene), nodes, focus);
+  if (ungroup) {
+    const groups = new Set(rows.filter((r) => r.children).map((r) => r.id));
+    if (!groups.size) return false;
+    for (const o of nodes) if (o.groups) o.groups = o.groups.filter((id) => !groups.has(id));
+    pruneGroups(scene);
+    return true;
+  }
+  if (rows.length < 2 || !siblings(rows)) return false;
+  const id = crypto.randomUUID();
+  const depth = rows[0].depth;
+  for (const o of nodes) {
+    o.groups ??= [];
+    o.groups.splice(o.groups.length - depth, 0, id);
+  }
+  packGroup(scene, groupOf(nodes[0]));
+  return true;
+}
+
 // Ungrouping or deleting the last members removes the target. Leave the
 // photo on the board without silently redirecting it to another subject.
 export function pruneGroups(scene) {
@@ -48,6 +72,7 @@ export function pruneGroups(scene) {
     if (o.target && !targets.has(o.target)) o.target = o.anchor = null;
   }
   scene.groupTags = scene.groupTags.filter((g) => targets.has(g.id));
+  if (scene.layerOrder) setLayerOrder(scene, stackedNodes(scene));
 }
 
 // Assign fresh IDs to copied objects and groups. Internal arrows stay within
@@ -63,10 +88,11 @@ export function cloneNodes(scene, nodes, tags = scene.groupTags || []) {
   }
   const copiedTags = tags.filter((t) => groups.has(t.id));
   if ((scene.groupTags?.length || 0) + copiedTags.length > 132) return null;
-  const original = all(scene);
+  const original = stackedNodes(scene);
   const existing = new Set([...original.map((o) => o.id), ...groupMembers(original).keys()]);
   const copies = nodes.map((o) => {
     const n = structuredClone(o);
+    delete n.layerIndex;
     n.id = ids.get(o.id);
     if (n.groups) {
       n.groups = n.groups.map((id) => groups.get(id)).filter(Boolean);
@@ -84,6 +110,11 @@ export function cloneNodes(scene, nodes, tags = scene.groupTags || []) {
   for (const tag of copiedTags) {
     scene.groupTags.push({ ...tag, id: groups.get(tag.id) });
   }
+  // Preserve paint order even when Shift-click selected the parts out of
+  // order. Keep the returned array aligned with the input for drag origins.
+  const rank = new Map(original.map((o, i) => [ids.get(o.id), i]));
+  const ordered = copies.slice().sort((a, b) => rank.get(a.id) - rank.get(b.id));
+  setLayerOrder(scene, [...original, ...ordered]);
   return copies;
 }
 
@@ -166,10 +197,9 @@ export function selectionBox(nodes, f) {
   };
 }
 
-export function groupLabel(scene, groups, id) {
-  const tag = scene.groupTags.find((g) => g.id === id)?.tag;
+export function groupLabel(scene, groups, id, names = layerTree(scene).names) {
   const index = [...groups.keys()].indexOf(id) + 1;
-  return `Group ${index} · ${tag || groups.get(id).length + ' objects'}`;
+  return `Group ${index} · ${names.get(id) || groups.get(id).length + ' objects'}`;
 }
 
 // A direct hit wins over an unrelated group's empty space. In a gap shared

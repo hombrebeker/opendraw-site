@@ -2,7 +2,8 @@
 // are represented by local blob URLs. Never upload them or use the Mac API.
 const prefix='opendraw-demo-v1';
 const exampleFile='00000000-0000-4000-8000-000000000001.jpg';
-const urls=new Map([[exampleFile,'/art/bridge.jpg']]);
+export const exampleRender='0000000000001.jpg';
+const urls=new Map([[exampleFile,'/art/bridge.jpg'],[exampleRender,'/art/red-sail.jpg']]);
 export function photoUrl(file){return urls.get(file) || '/opendraw-icon.png';}
 let db;
 function assets() {

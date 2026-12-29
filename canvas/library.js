@@ -1,6 +1,7 @@
-import {frames} from './workspace.js?v=259f4715d82f';
-import {itemMarkup,photoUrl} from './board.js?v=259f4715d82f';
-import {objectFrame, pixelBox, frameBox} from '../geometry.js?v=259f4715d82f';
+import {frames} from './workspace.js?v=c1af43f5bfa6';
+import {itemMarkup,photoUrl} from './board.js?v=c1af43f5bfa6';
+import {objectFrame, pixelBox, frameBox} from '../geometry.js?v=c1af43f5bfa6';
+import {isMod, stackedNodes} from '../scene.js?v=c1af43f5bfa6';
 
 // Render small, read-only previews. No board listeners, account operations or
 // saved bitmap copies are needed. A generated frame shows its latest image.
@@ -8,7 +9,8 @@ export function canvasPreview(canvas, index) {
   const s = canvas.scene;
   const focus = { x:0, y:0, w:s.width, h:s.height };
   const boxes = frames(s).map(frame => ({ frame, ...frameBox(s,focus,frame) }));
-  const owners = new Map([...s.items,...s.photos].map(node=>[node,objectFrame(s,node)]));
+  const stack = stackedNodes(s);
+  const owners = new Map(stack.map(node=>[node,objectFrame(s,node)]));
   const content=boxes.map(({frame,x,y,w,h},i)=>{
     const key='preview-'+index+'-'+i;
     const area=`x="${x}" y="${y}" width="${w}" height="${h}"`;
@@ -17,13 +19,13 @@ export function canvasPreview(canvas, index) {
     let body='';
     if(frame.latest) body=image(frame.latest,area);
     else {
-      for(const p of s.photos) {
-        if(!p.file || p.type==='mod' || owners.get(p)!==frame)continue;
-        const b=pixelBox(p,focus);
-        body+=image(p.file,`x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"`);
-      }
-      for(const [n,o] of s.items.entries()) {
-        if(owners.get(o)!==frame)continue;
+      for(const [n,o] of stack.entries()) {
+        if(owners.get(o)!==frame || o.type==='mod')continue;
+        if(isMod(o)) {
+          const b=pixelBox(o,focus);
+          body+=image(o.file,`x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"`);
+          continue;
+        }
         const copy={...o,id:key+'-'+n,paint:{...o.paint}};
         // Keep a hairline sketch legible at thumbnail scale.
         if (!o.paint?.strokeWidth && o.paint?.strokeWidth!==0) copy.paint.strokeWidth=Math.max(3.5,w/210);

@@ -12,17 +12,21 @@ import {
   readWorkspace,
   removeCanvas,
   removeFrame,
-} from './workspace.js?v=259f4715d82f';
-import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js?v=259f4715d82f';
-import { createLibrary } from './library.js?v=259f4715d82f';
-import { createInspector } from './inspector.js?v=259f4715d82f';
-import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=259f4715d82f';
+  setFrameTab,
+} from './workspace.js?v=c1af43f5bfa6';
+import { cloneNodes, groupLabel, pruneGroups } from './selection.js?v=c1af43f5bfa6';
+import { createLayers } from './layers.js?v=c1af43f5bfa6';
+import { imageTitle, indexLayers } from './layer-tree.js?v=c1af43f5bfa6';
+import { createLibrary } from './library.js?v=c1af43f5bfa6';
+import { createInspector } from './inspector.js?v=c1af43f5bfa6';
+import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=c1af43f5bfa6';
 import {
   aspect,
   clamp,
   connectable,
   groupMembers,
   groupOf,
+  stackedNodes,
   tagsForNodes,
   isLight,
   isMod,
@@ -34,7 +38,7 @@ import {
   palette,
   roles,
   validateScene,
-} from '../scene.js?v=259f4715d82f';
+} from '../scene.js?v=c1af43f5bfa6';
 
 const $ = (s) => document.querySelector(s);
 const icon = (name) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -70,15 +74,43 @@ const board = new Board($('#drawing'), scene, {
   hint,
   penUI,
   isRendering,
-  outputRatio: (frame) => aspect(state.images.find((i) => i.file === frame.latest)?.ratio || frame.ratio),
+  isDrawing: (frame) => current?.drawingFrames?.includes(frame.frameId),
+  revealDrawing: (id) => setFrameTab(current, id, 'drawing'),
   controls,
+  layerInset: () => sidebar.inset(),
   peek: showLinkedPhotos,
   inspect: () => layers.get(scene.frameId).inspect.click(),
   focusChanged,
   viewChanged,
 });
-const inspectSelection = createInspector($('#inspector'),board,commit);
+const sidebar = createLayers($('#layersPanel'), board, {
+  select: selectLayers, selectFrame, commit, photoUrl, viewChanged, preferences: () => prefs,
+});
+const inspectSelection = createInspector($('#inspector'), board, commit, (id) => sidebar.names.get(id));
 const layers = new Map();
+function selectFrame(id) {
+  if (board.drag || !current) return;
+  useTool('select');
+  board.activate(id);
+  board.selected = 'frame';
+  board.draw();
+}
+function selectLayers(nodes, group) {
+  if (board.drag || !current) return;
+  if (board.tool !== 'select' || board.link || board.editPath) useTool('select');
+  close();
+  const owners = new Set(nodes.map((o) => o.ownerFrame).filter(Boolean));
+  if (owners.size === 1) board.activate([...owners][0]);
+  let revealed = false;
+  for (const id of owners) if (board.outputs.has(id)) {
+    setFrameTab(current, id, 'drawing');
+    revealed = true;
+  }
+  board.selectNodes(nodes, group);
+  board.tagFocus = board.selected;
+  board.draw();
+  if (revealed) persist(false);
+}
 function createLayer(id) {
   const fragment = $('#frameTemplate').content.cloneNode(true);
   const ui = Object.fromEntries(
@@ -89,13 +121,39 @@ function createLayer(id) {
       'frameName',
       'dock',
       'generate',
-      'result',
+      'frameTabs',
       'inspect',
+      'download',
       'deleteRender',
       'base',
     ].map((name) => [name, fragment.querySelector('.' + name)])
   );
   const activate = () => board.activate(id);
+  const tabs = ui.frameTabs.querySelectorAll('[role=tab]');
+  for (const tab of tabs) {
+    tab.id = tab.dataset.tab + '-' + id;
+    tab.setAttribute('aria-controls', 'paper-' + id);
+    tab.onclick = () => {
+      if (board.drag) return;
+      activate();
+      if (tab.getAttribute('aria-selected') === 'true') return;
+      close();
+      board.cancel();
+      board.selectNodes([]);
+      setFrameTab(current, id, tab.dataset.tab);
+      board.draw();
+      persist(false);
+    };
+  }
+  ui.frameTabs.onkeydown = (event) => {
+    if (event.key === ' ') return event.stopPropagation();
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[1] :
+      event.target === tabs[0] ? tabs[1] : tabs[0];
+    next.click();
+    next.focus({ preventScroll: true });
+  };
   const input = ui.frameName;
   input.onblur = () => {
     const name = input.value.trim();
@@ -131,6 +189,10 @@ function createLayer(id) {
       exportDrawing();
     }
   };
+  ui.inspect.onclick = () => {
+    activate();
+    exampleDialog.showModal();
+  };
   layers.set(id, ui);
   $('#frameLayers').append(fragment);
   return ui;
@@ -145,20 +207,28 @@ function setButtons(ui){
   ui.generate.disabled=busy||!loaded||importing>0;
 }
 function controls(layout) {
+  sidebar.refresh();
   inspectSelection();
   const ids = new Set(layout.map((e) => e.frame.frameId));
   for (const [id, ui] of layers)
     if (!ids.has(id)) {
       ui.cloud?.dispose();
       ui.frameControls.remove();
-      ui.result.remove();
       layers.delete(id);
     }
-  for (const { frame, box, output } of layout) {
+  for (const { frame, box, hasRender, showRender } of layout) {
     const ui = layers.get(frame.frameId) || createLayer(frame.frameId);
-    const { frameControls, settings, generate, result, base } = ui;
+    const { frameControls, settings, generate, frameTabs, base } = ui;
     setBox(frameControls, box);
     frameControls.classList.toggle('current', frame === scene);
+    frameTabs.hidden = !hasRender;
+    frameTabs.setAttribute('aria-label', frame.name + ' view');
+    for (const tab of frameTabs.children) {
+      const selected = tab.dataset.tab === (showRender ? 'render' : 'drawing');
+      tab.setAttribute('aria-selected', selected);
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    ui.inspect.hidden = !showRender || !frame.latest;
     // A Mod just below the paper can overlap the fixed-size controls after a fit.
     let space = box.w;
     const bottom = box.y + box.h;
@@ -166,9 +236,11 @@ function controls(layout) {
       if (b.y >= bottom + 64 || b.y + b.h <= bottom + 12 || b.x >= box.x + box.w) continue;
       space = Math.min(space, box.x + box.w - b.x - b.w - 16);
     }
+    base.hidden = true;
+    frameControls.classList.toggle('shortBase', space < 408);
+    if (!base.hidden) space -= space < 408 ? 46 : 136;
     frameControls.classList.toggle('narrow', space < 261);
     frameControls.classList.toggle('tight', space < 212);
-    frameControls.classList.toggle('tiny', box.w < 227);
     frameControls.classList.toggle('mini', space < 176);
     frameControls.classList.toggle('micro', space < 100);
     settings.querySelector('span').textContent = `${frame.width} × ${frame.height}`;
@@ -182,7 +254,6 @@ function controls(layout) {
     settings.setAttribute('aria-label', 'Frame settings' + suffix);
     generate.setAttribute('aria-label', 'Export PNG' + suffix);
     setButtons(ui, frame);
-    result.hidden = true;
   }
 }
 function showLinkedPhotos(photos) {
@@ -226,13 +297,14 @@ function renameFrame() {
   field.focus({ preventScroll: true });
   field.select();
 }
-$('#groupAction').onclick = () => board.setGroup(oneGroup(board.selection));
+$('#groupAction').onclick = () => board.setGroup(!!board.selectedGroup);
 function editGroup() {
   const nodes = board.selection;
-  if (nodes.length < 2 || !oneGroup(nodes)) return;
+  const group = board.selectedGroup;
+  if (!group) return;
   const rect = $('#groupTag').getBoundingClientRect();
   openPanel(
-    groupOf(nodes[0]),
+    group,
     { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
     false,
     nodes
@@ -266,7 +338,7 @@ function hint(text) {
 }
 function penUI(drawing, editing, count, redo) {
   const help = $('#penHelp');
-  help.hidden = !(drawing || editing);
+  help.hidden = !(drawing || editing) || board.outputs.has(scene.frameId);
   if (!help.hidden) {
     const tip = editing
       ? 'Drag points or handles · Option-drag to bend'
@@ -324,11 +396,13 @@ function viewport() {
     version: 2,
     width: board.svg.clientWidth,
     height: board.svg.clientHeight,
+    layerInset: sidebar.inset(),
     view: { ...board.view },
   };
 }
 function restoreView(pos) {
-  if (pos?.version !== 2 || pos.width !== board.svg.clientWidth || pos?.height !== board.svg.clientHeight)
+  if (pos?.version !== 2 || pos.width !== board.svg.clientWidth || pos?.height !== board.svg.clientHeight ||
+      (pos.layerInset || 0) !== sidebar.inset())
     return;
   if (!['x', 'y', 'w', 'h', 'z'].every((k) => Number.isFinite(pos.view?.[k]))) return;
   if (
@@ -377,6 +451,10 @@ function focusChanged() {
 }
 function commit(group = false, originalView = null) {
   assignFrameOwners(scene);
+  indexLayers(scene);
+  // Keep pasted or moved objects visible when they land on another frame.
+  for (const node of board.selection)
+    if (board.outputs.has(node.ownerFrame)) setFrameTab(current, node.ownerFrame, 'drawing');
   const next = snapshot();
   if (next !== saved || originalView) {
     if (saved && !group) {
@@ -407,7 +485,9 @@ function openCanvas(canvas = null) {
   ({ past, future } = histories.get(current?.id) ?? { past: [], future: [] });
   detachDeletedRender();
   assignFrameOwners(scene);
+  indexLayers(scene);
   saved = snapshot();
+  sidebar.syncVisibility();
   board.fit();
   restoreView(current?.pos);
   if (current?.penPoints?.length) {
@@ -611,8 +691,7 @@ $('#addFrame').onclick = () => {
   const old = { ...board.view };
   const scale = old.w / scene.width;
   const boxes = frames(scene).map((frame) => frameBox(scene, old, frame));
-  // Start a new frame past existing artwork and any displayed images.
-  const right = Math.max(...[...boxes, ...board.outputs.values(), ...board.freeBounds].map((b) => b.x + b.w));
+  const right = Math.max(...[...boxes, ...board.freeBounds].map((b) => b.x + b.w));
   const left = scene.left + (right - old.x) / scale + Math.max(scene.width * 0.14, 56 / scale);
   const frame = addFrame(scene, left, scene.top);
   board.view = focusFrame(scene, old, frame.frameId);
@@ -835,9 +914,10 @@ let clipboard = null,
   pasteCount = 0;
 const editing = (el) => el.closest('textarea,input,select,[contenteditable]');
 function rememberCopy(nodes) {
+  const chosen = new Set(nodes);
   clipboard = structuredClone({
     id: nodes.map((o) => o.id).join(','),
-    nodes,
+    nodes: stackedNodes(scene).filter((o) => chosen.has(o)),
     tags: tagsForNodes(scene.groupTags, nodes),
   });
   pasteCount = 0;
@@ -966,10 +1046,10 @@ function openPanel(id, p, retag = false, members = null) {
       ]),
     ];
     for (const group of groups.keys()) {
-      if (canLink(group)) choices.push([group, groupLabel(scene, groups, group)]);
+      if (canLink(group)) choices.push([group, groupLabel(scene, groups, group, sidebar.names)]);
     }
     scene.items.forEach((info, i) => {
-      if (canLink(info.id)) choices.push([info.id, (info.tag || 'Shape') + ' · ' + (i + 1)]);
+      if (canLink(info.id)) choices.push([info.id, sidebar.names.get(info.id) + ' · ' + (i + 1)]);
     });
     scene.photos.forEach((info, i) => {
       if (canLink(info.id))
@@ -1107,7 +1187,7 @@ function modDrop(e) {
   const paper = board.frameAt(p, hit);
   const target = node && !isMod(node) ? groupOf(node) || node.id : 'frame';
   return {
-    point: hit?.closest('[data-dimensions]')
+    point: hit?.closest('[data-dimensions]') || board.outputs.has(paper?.frameId)
       ? null
       : { x: clamp(p.x, 65, board.svg.clientWidth - 65), y: clamp(p.y, 80, board.svg.clientHeight - 90) },
     target,
@@ -1116,7 +1196,7 @@ function modDrop(e) {
   };
 }
 
-function addCard(file = null, r = 2.15, drop = null, offset = 0) {
+function addCard(file = null, r = 2.15, drop = null, offset = 0, title = '') {
   finishPath();
   if (scene.photos.length >= 32) return message('This canvas already has 32 Mods.');
   const id = crypto.randomUUID();
@@ -1149,6 +1229,7 @@ function addCard(file = null, r = 2.15, drop = null, offset = 0) {
     type: 'mod',
     id,
     file,
+    ...(title ? { imageTitle: title } : {}),
     aspect: r,
     rotation: 0,
     w: cw / f.w,
@@ -1169,7 +1250,7 @@ function addCard(file = null, r = 2.15, drop = null, offset = 0) {
   board.tool = 'select';
   close();
   commit();
-  if (!drop?.point || target !== 'frame' || board.outputs.size) fitCanvas();
+  if (!drop?.point || target !== 'frame') fitCanvas();
   if (!file) openPanel(id, board.nodes.get(id));
   else
     message(
@@ -1180,11 +1261,13 @@ function addCard(file = null, r = 2.15, drop = null, offset = 0) {
     );
 }
 
-function setModImage(mod, file, aspect) {
+function setModImage(mod, file, aspect, title = '') {
   if (!scene.photos.includes(mod)) return;
   const old = board.nodes.get(mod.id);
   const w = Math.min(old.w, Math.max(72, 265 * aspect));
   Object.assign(mod, { type: 'mod', file, aspect, w: w / board.view.w, h: w / aspect / board.view.h });
+  if (title) mod.imageTitle = title;
+  else delete mod.imageTitle;
   if (!mod.target && file) {
     mod.target = 'frame';
     mod.targetFrame = mod.ownerFrame || scene.frameId;
@@ -1215,8 +1298,9 @@ async function importPhotos(files, drop = null, edit = null) {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.91));
       const data = await importImage(blob);
       const aspect = canvas.width / canvas.height;
-      if (!i && edit) setModImage(edit, data.file, aspect);
-      else addCard(data.file, aspect, edit ? null : drop, drop && !edit ? i : 0);
+      const title = imageTitle(file.name);
+      if (!i && edit) setModImage(edit, data.file, aspect, title);
+      else addCard(data.file, aspect, edit ? null : drop, drop && !edit ? i : 0, title);
     } catch (err) {
       message('Could not add this image. ' + err.message);
     }
@@ -1401,9 +1485,15 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Space') {
+    if (e.target.closest('.download')) return;
     e.preventDefault();
     board.space = true;
     board.draw();
+    return;
+  }
+  if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    e.preventDefault();
+    sidebar.step(e.code === 'BracketRight', e.shiftKey);
     return;
   }
   if (e.code === 'Digit1' && e.shiftKey) {
@@ -1489,14 +1579,23 @@ for (const pane of document.querySelectorAll('.glass,#panel,#historyPanel')) {
   pane.addEventListener('pointerleave', () => pane.style.removeProperty('--glint'));
 }
 
-import {autosave, example, importImage} from './local.js?v=259f4715d82f';
+import {autosave, example, exampleRender, importImage} from './local.js?v=c1af43f5bfa6';
 const exampleDialog=$('#sample');
-$('#see').onclick=()=>exampleDialog.showModal();
+function sampleCanvas(){
+  const canvas=createCanvas('Red Sail', {...example(),latest:exampleRender});
+  setFrameTab(canvas,canvas.scene.frameId,'drawing');
+  return canvas;
+}
+$('#see').onclick=()=>{
+  const frame=frames(scene).find(f=>f.latest===exampleRender);
+  if(!frame || board.outputs.has(frame.frameId))return exampleDialog.showModal();
+  layers.get(frame.frameId).frameTabs.querySelector('[data-tab=render]').click();
+};
 exampleDialog.onclick=e=>{if(e.target===exampleDialog || e.target.closest('button'))exampleDialog.close()};
 $('#help').onclick=()=>$('#guide').showModal();
 $('#guide').onclick=e=>{if(e.target===$('#guide')||e.target.closest('button'))$('#guide').close()};
 $('#freshSample').onclick=()=>{
-  switchCanvas(createCanvas('Red Sail',example()),true);
+  switchCanvas(sampleCanvas(),true);
   $('#guide').close();
 };
 async function startDemo(){
@@ -1509,8 +1608,19 @@ async function startDemo(){
     disk.save=()=>saveStatus('error');
   }
   if(workspace?.ui)prefs=workspace.ui;
-  if(workspace)canvases=workspace.canvases;
-  else canvases=[createCanvas('Red Sail',example())];
+  if(workspace){
+    canvases=workspace.canvases;
+    // Older copies of the demo stored the sample sketch without its image.
+    for(const canvas of canvases){
+      if(canvas.drawingFrames)continue;
+      const sail=canvas.scene.items.find(o=>o.id==='sail');
+      const frame=sail && findFrame(canvas.scene,sail.ownerFrame);
+      if(frame && !frame.latest){
+        frame.latest=exampleRender;
+        setFrameTab(canvas,frame.frameId,'drawing');
+      }
+    }
+  }else canvases=[sampleCanvas()];
   loaded=true;busy=false;
   $('main').inert=false;
   openCanvas(canvases.find(c=>c.id===workspace?.current)||canvases[0]);

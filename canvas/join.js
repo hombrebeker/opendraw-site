@@ -1,4 +1,5 @@
-import { expandGroups, regroup } from './selection.js?v=259f4715d82f';
+import { expandGroups, regroup } from './selection.js?v=c1af43f5bfa6';
+import { packGroup } from './layer-tree.js?v=c1af43f5bfa6';
 import {
   center,
   objectFrame,
@@ -8,8 +9,8 @@ import {
   project,
   rotate,
   rotatedBounds,
-} from '../geometry.js?v=259f4715d82f';
-import { groupOf, isLight } from '../scene.js?v=259f4715d82f';
+} from '../geometry.js?v=c1af43f5bfa6';
+import { groupOf, isLight } from '../scene.js?v=c1af43f5bfa6';
 
 // The tolerance is in screen pixels, approximately one rendered stroke.
 // Sampling affects only contact tests. The actual Bézier paths never change.
@@ -143,5 +144,6 @@ export function groupDrawing(scene, drawn, view = { x: 0, y: 0, w: scene.width, 
   const shared = hits[0].groups?.filter((id) => hits.every((o) => o.groups?.includes(id)));
   if (shared?.length) drawn.groups = shared;
   else regroup([...expandGroups(scene, hits), drawn]);
+  packGroup(scene, groupOf(drawn), drawn);
   return drawn;
 }

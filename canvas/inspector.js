@@ -1,7 +1,5 @@
-import {appearance, clamp, isLight, isMod, paintLimits, setLightSize} from '../scene.js?v=259f4715d82f';
-import {oneGroup} from './selection.js?v=259f4715d82f';
+import {appearance, clamp, isLight, isMod, paintLimits, setLightSize} from '../scene.js?v=c1af43f5bfa6';
 
-const kinds = {box:'Rectangle',ellipse:'Ellipse',pencil:'Drawing',pen:'Pen path',point:'Point'};
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const round = x => Math.round(x*10)/10;
 const titles = {opacity:'Opacity',strokeWidth:'Stroke width',
@@ -58,12 +56,10 @@ function template(nodes) {
   const light=nodes.every(isLight);
   const shape=nodes.every(o=>!(isLight(o)&&o.type==='point'));
   const corners=nodes.every(o=>o.type==='box');
-  const title=single ? light ? 'Light' : kinds[first.type] :
-    (oneGroup(nodes) ? 'Group' : 'Selection')+' · '+nodes.length;
   const symbol=single ? light ? 'light' : first.type==='point' ? 'ellipse' : first.type : 'frame';
   const sizes=single && single.type!=='point';
   return `<button type="button" class="propTitle" aria-expanded="true" aria-controls="propBody">
-      ${icon(symbol)}<strong>${title}</strong>${icon('chevron')}</button>
+      ${icon(symbol)}<strong></strong>${icon('chevron')}</button>
     <div id="propBody">
       <section>
         ${sizes ? `<div class="propRow dimensions">${field('w','','W')}${field('h','','H')}</div>` : ''}
@@ -82,9 +78,9 @@ function template(nodes) {
     </div>`;
 }
 
-export function createInspector(root, board, commit) {
+export function createInspector(root, board, commit, layerName) {
   let signature='',batch=null,fields=[],collapsed=false;
-  const narrow = matchMedia('(max-width: 700px)');
+  const narrow = matchMedia('(max-width: 960px)');
   function fold(value) {
     collapsed=value;
     root.querySelector('.propTitle').setAttribute('aria-expanded', String(!value));
@@ -98,7 +94,8 @@ export function createInspector(root, board, commit) {
       batch=null;
       return;
     }
-    const id=nodes.map(o=>[o.id,o.type,isLight(o),o.groups?.at(-1)].join('/')).join(',');
+    const group=board.selectedGroup;
+    const id=nodes.map(o=>[o.id,o.type,isLight(o),group].join('/')).join(',');
     if (signature!==id) {
       if (board.drag?.type==='marquee') {root.hidden=true;signature='';return;}
       root.innerHTML=template(nodes);
@@ -107,6 +104,9 @@ export function createInspector(root, board, commit) {
       fold(narrow.matches);
     }
     root.hidden=false;
+    const title=root.querySelector('.propTitle strong');
+    const name=layerName(group || (nodes.length===1 && nodes[0].id)) || 'Selection · '+nodes.length;
+    if(title.textContent!==name) title.textContent=title.title=name;
     root.querySelector('.propReset').disabled=!nodes.some(o=>o.paint);
     for(const field of fields) {
       if (field===document.activeElement && ['number','text'].includes(field.type)) continue;
@@ -161,5 +161,6 @@ export function createInspector(root, board, commit) {
       commit();
     }
   });
+  narrow.onchange=()=>{ if(!root.hidden)fold(narrow.matches); };
   return refresh;
 }

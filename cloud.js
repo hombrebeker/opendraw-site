@@ -85,38 +85,55 @@ export function pointPainter(canvas) {
   return draw;
 }
 
-// Store the sine and cosine of two travelling waves at each point. Nearby
-// points share a crest. Focus and point radius only affect appearance.
-// Only the time-dependent part needs trigonometry on each animation frame.
+// Rest position, roaming distance, two wave vectors and a phase/rate per axis.
+// Seed the paths once so pausing or dropping frames never changes a dot's route.
+const motionStride = 11;
 export function waveField(points, width, height) {
-  const home = points.slice();
+  const home = new Float32Array(points.length / stride * motionStride);
+  const random = randomStream(7529);
   const amplitude = Math.min(.015 * width, .025 * height, 32);
-  for (let i = 0; i < points.length; i += stride) {
+  for (let i = 0, j = 0; i < points.length; i += stride, j += motionStride) {
     const u = points[i]/width, v = points[i+1]/height;
     const distance = Math.max(0, Math.min(1, (.71-u)/.27));
     const freedom = distance*distance*(3-2*distance);
     const lift = amplitude * (.09 + .91*freedom) * .95;
     const roll = 16*u + 5*v + .84*Math.sin(7*v-3*u);
     const ripple = 28*u - 9*v + .65*Math.sin(10*u+4*v);
-    home[i+3] = lift * Math.sin(roll);
-    home[i+4] = lift * Math.cos(roll);
-    home[i+5] = lift * .38 * Math.sin(ripple);
-    home[i+6] = lift * .38 * Math.cos(ripple);
+    home[j] = points[i];
+    home[j+1] = points[i+1];
+    home[j+2] = amplitude * freedom * (.16 + .38*random());
+    home[j+3] = lift * Math.sin(roll);
+    home[j+4] = lift * Math.cos(roll);
+    home[j+5] = lift * .38 * Math.sin(ripple);
+    home[j+6] = lift * .38 * Math.cos(ripple);
+    home[j+7] = random();
+    home[j+8] = .11 + .18*random();
+    home[j+9] = random();
+    home[j+10] = .11 + .18*random();
   }
   return home;
 }
 
-// The broader swell moves out of the painting. A slower countercurrent
-// gives the particles oval paths, even when the pointer is at rest.
+// Ease between -1 and 1 without per-particle trigonometry.
+function sway(cycles) {
+  const t = Math.abs(2 * (cycles - Math.floor(cycles)) - 1);
+  return 2*t*t*(3-2*t) - 1;
+}
+
+// Neighbors ride the same crest but wander independently across it.
+// Apply the pointer to the resulting position so it follows the visible dots.
 export function drift(points, home, seconds, unit, cursor) {
   const radius = Math.max(98, Math.min(165, 145*unit));
   const range = radius*radius;
   const a = Math.sin(seconds*.94), b = Math.cos(seconds*.94);
   const c = Math.sin(-seconds*.63), d = Math.cos(-seconds*.63);
-  for (let i = 0; i < points.length; i += stride) {
-    const s = home[i+3], t = home[i+4], p = home[i+5], r = home[i+6];
-    let x = home[i] + .52*(t*b - s*a) + .75*(p*d + r*c);
-    let y = home[i+1] + s*b + t*a + p*c - r*d;
+  for (let i = 0, j = 0; i < points.length; i += stride, j += motionStride) {
+    const s = home[j+3], t = home[j+4], p = home[j+5], r = home[j+6];
+    const roam = home[j+2];
+    const wanderX = roam * sway(home[j+7] + seconds*home[j+8]);
+    const wanderY = .75 * roam * sway(home[j+9] + seconds*home[j+10]);
+    let x = home[j] + .52*(t*b - s*a) + .75*(p*d + r*c) + wanderX;
+    let y = home[j+1] + s*b + t*a + p*c - r*d + wanderY;
     const dx = x - cursor.x, dy = y - cursor.y;
     const q = 1 - (dx*dx + dy*dy) / range;
     if (q > 0 && cursor.force > 0) {

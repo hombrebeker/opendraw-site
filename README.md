@@ -8,7 +8,7 @@ A free image generation canvas for creative people. This repository serves the [
 
 ## What you can try
 
-Start with the boat or make a new canvas. Sketch a subject, add a tag, place a light and connect a photo or direction with a Mod. **Export PNG** saves the drawing. **Example render** shows the prepared image from the film.
+Start with the boat or make a new canvas. Sketch a subject, add a tag, place a light and connect a photo or direction with a Mod. **Export PNG** saves the drawing. Switch to **Render** on the Red Sail frame to see the prepared image from the film.
 
 The demo stores drafts and photos in the current browser profile. Clearing site data removes them. OpenDraw is free to use. In the Mac app, image generation uses the signed-in ChatGPT account’s Codex allowance on eligible plans.
 

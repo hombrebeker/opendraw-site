@@ -7,6 +7,8 @@ import {
   isMod,
   setLightSize,
   groupOf,
+  setLayerOrder,
+  stackedNodes,
   palette,
   imageName,
   activeScene,
@@ -15,7 +17,7 @@ import {
   reframe,
   stationaryNodes,
   offsetStationary,
-} from '../scene.js?v=259f4715d82f';
+} from '../scene.js?v=c1af43f5bfa6';
 
 import {
   center,
@@ -29,9 +31,10 @@ import {
   penGeometry,
   penContours,
   penPath,
-} from '../geometry.js?v=259f4715d82f';
-import { duplicateFrame, frames, frameBox, focusFrame, findFrame } from './workspace.js?v=259f4715d82f';
-import { groupDrawing } from './join.js?v=259f4715d82f';
+} from '../geometry.js?v=c1af43f5bfa6';
+import { duplicateFrame, frames, frameBox, focusFrame, findFrame } from './workspace.js?v=c1af43f5bfa6';
+import { groupDrawing } from './join.js?v=c1af43f5bfa6';
+import { selectedGroup } from './layer-tree.js?v=c1af43f5bfa6';
 import {
   cloneNodes,
   connectionTarget,
@@ -41,14 +44,13 @@ import {
   marquee,
   memberBox,
   normalizeAngle,
-  oneGroup,
+  groupSelection,
   pruneGroups,
-  regroup,
   resizeObject,
   selectionBox,
   transformSelection,
   visibleConnections,
-} from './selection.js?v=259f4715d82f';
+} from './selection.js?v=c1af43f5bfa6';
 
 const movingObjects = (d) => d.type === 'move' || (d.type === 'multi' && d.mode === 'move');
 function restoreNode(o, origin) {
@@ -64,7 +66,7 @@ const svgIcon = (name, x, y, size = 15) =>
   `<use href="#${name}" x="${x}" y="${y}" width="${size}" height="${size}" stroke="currentColor" stroke-width="2" fill="none"/>`;
 export const escapeText = (s) =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-import { photoUrl } from './local.js?v=259f4715d82f';
+import { photoUrl } from './local.js?v=c1af43f5bfa6';
 export { photoUrl };
 const blue = '#4182ff';
 const linkHint = 'Drag to a subject, Mod, frame name or blank space in a frame';
@@ -122,21 +124,21 @@ export async function layoutPNG(scene) {
     c.translate(-x, -y);
     return b;
   }
-  for (const p of scene.photos.filter(visible)) {
-    const img = new Image();
-    img.src = photoUrl(p.file);
-    await img.decode();
-    const b = beginNode(p);
-    if (p.paint?.radius) {
-      c.beginPath();
-      c.roundRect(b.x,b.y,b.w,b.h,p.paint.radius * scale);
-      c.clip();
+  for (const o of stackedNodes(scene).filter(visible)) {
+    if (isMod(o)) {
+      const img = new Image();
+      img.src = photoUrl(o.file);
+      await img.decode();
+      const b = beginNode(o);
+      if (o.paint?.radius) {
+        c.beginPath();
+        c.roundRect(b.x,b.y,b.w,b.h,o.paint.radius * scale);
+        c.clip();
+      }
+      c.drawImage(img, b.x, b.y, b.w, b.h);
+      c.restore();
+      continue;
     }
-    c.drawImage(img, b.x, b.y, b.w, b.h);
-    c.restore();
-  }
-  scene.items.forEach((o, i) => {
-    if (!visible(o)) return;
     const b = beginNode(o);
     const { x, y } = center(b);
     const style = appearance(o);
@@ -175,7 +177,7 @@ export async function layoutPNG(scene) {
       c.stroke();
     }
     c.restore();
-  });
+  }
   return canvas.toDataURL('image/png').split(',')[1];
 }
 
@@ -302,7 +304,7 @@ function artwork(content, owner, transform = '', controls = '') {
   return `<g clip-path="url(#${clipId(owner)})">${layer(content)}</g>${layer(controls)}`;
 }
 
-function cardMarkup(p, image, index, side, selected, hot, owner, scale) {
+function cardMarkup(p, image, index, side, selected, hot, owner, scale, overlays) {
   const radius = p.paint?.radius == null ? 14 : p.paint.radius*scale;
   const b = { ...image, h: image.h + 30 };
   const ink = palette[p.ink];
@@ -347,11 +349,12 @@ function cardMarkup(p, image, index, side, selected, hot, owner, scale) {
       <circle cx="${x}" cy="${y}" r="17" fill="transparent"/>
       <circle class="portDot" cx="${x}" cy="${y}" r="8" fill="${ink}" stroke="white" stroke-width="2.5"/>
     </g>`;
-  const body = artwork(selected ? photo : photo + controls, owner, turn(p, image), selected ? controls : '');
+  if (selected) overlays.push(`<g data-node="${p.id}" ${turn(p, image)}>${controls}</g>`);
+  const body = artwork(selected ? photo : photo + controls, owner, turn(p, image));
   return `<g data-node="${p.id}" class="card node" aria-label="Mod ${index + 1}">${body}</g>`;
 }
 
-export function itemMarkup(o, b, sel, hot, editing, owner, scale=1, preview=false) {
+export function itemMarkup(o, b, sel, hot, editing, owner, scale=1, preview=false, overlays=null) {
   const { x, y } = center(b);
   const a = appearance(o);
   const color = hot || (isLight(o) ? o.color : blue);
@@ -395,7 +398,13 @@ export function itemMarkup(o, b, sel, hot, editing, owner, scale=1, preview=fals
       .join('');
   else if (sel && o.type !== 'point')
     controls += `<rect ${box(b)} stroke="${blue}" stroke-width="1" fill="none"/>` + corners(o, b, blue);
+  else if (sel && !isLight(o))
+    controls += `<circle cx="${x}" cy="${y}" r="${Math.max(6, 13*scale + 3)}" fill="none" stroke="${blue}"/>`;
   else if (o.type !== 'point' && o.id !== 'sketch') shape += corners(o, b, color, false);
+  if (overlays && controls) {
+    overlays.push(`<g data-node="${o.id}" ${turn(o, b)}>${controls}</g>`);
+    controls = '';
+  }
   return `<g class="node" data-node="${o.id}" aria-label="${escapeText(o.tag || o.type)}">${artwork(shape, owner, turn(o, b), controls)}</g>`;
 }
 
@@ -578,26 +587,31 @@ export class Board {
   set selected(id) {
     this.single = id;
     this.multi = null;
+    this.groupFocus = null;
   }
   get selection() {
     if (this.multi) return [...this.multi].map((id) => this.node(id)).filter(Boolean);
     const item = this.node(this.selected);
     return item ? [item] : [];
   }
-  selectNodes(nodes) {
+  selectNodes(nodes, group = null) {
     this.editPath = null;
     this.tagFocus = null;
     this.selected = nodes.length === 1 ? nodes[0].id : null;
     if (nodes.length > 1) this.multi = new Set(nodes.map((o) => o.id));
+    this.groupFocus = group;
+  }
+  get selectedGroup() {
+    return selectedGroup(this.scene, this.selection, this.groupFocus);
   }
   setGroup(ungroup = false) {
     const nodes = this.selection;
-    if (!regroup(nodes, ungroup)) return;
-    this.hooks.close();
-    if (ungroup) {
-      pruneGroups(this.scene);
-      this.selectNodes([]);
+    if (!groupSelection(this.scene, nodes, ungroup, this.groupFocus)) {
+      if (!ungroup && !this.selectedGroup) this.hooks.message?.('Select layers at the same level to group them.');
+      return;
     }
+    this.hooks.close();
+    if (ungroup) this.selectNodes([]);
     this.hooks.change();
   }
   selectionMarkup() {
@@ -611,7 +625,7 @@ export class Board {
     if (!this.multi) return markup;
     const nodes = this.selection;
     if (nodes.length < 2) return markup;
-    const grouped = oneGroup(nodes);
+    const grouped = this.selectedGroup;
     const rotating = d?.mode === 'rotate';
     const b = rotating ? d.box : selectionBox(nodes, this.view);
     const angle = { rotation: rotating ? d.rotation : 0 };
@@ -627,7 +641,7 @@ export class Board {
       const button = document.querySelector('#groupTag');
       button.hidden = !grouped;
       if (grouped) {
-        const group = this.scene.groupTags.find((t) => t.id === groupOf(nodes[0]));
+        const group = this.scene.groupTags.find((t) => t.id === grouped);
         const label = group ? 'Edit group tag ' + group.tag : 'Tag group';
         button.title = label;
         button.setAttribute('aria-label', label);
@@ -710,7 +724,9 @@ export class Board {
     return true;
   }
   addDrawing(o) {
-    this.scene.items.push(o);
+    setLayerOrder(this.scene, [...stackedNodes(this.scene), o]);
+    const owner = this.outputs?.size && objectFrame(this.scene, o);
+    if (owner && this.outputs?.has(owner.frameId)) this.hooks.revealDrawing(owner.frameId);
     if (o.type === 'box' || o.type === 'ellipse') this.tool = 'select';
     this.selected = null;
     this.tagFocus = null;
@@ -752,7 +768,7 @@ export class Board {
     line.setAttribute('d', penPath([last, target]));
   }
   penMarkup() {
-    if (this.tool !== 'pen' || !this.penPoints.length) return '';
+    if (this.tool !== 'pen' || !this.penPoints.length || this.outputs.has(this.scene.frameId)) return '';
     const points = mapAnchors(this.penPoints, (p) => project(p, this.view));
     const draft = { type: 'pen', ...penGeometry(points, false, this.view) };
     const path = `<path d="${penPath(points)}" pointer-events="none"/>`;
@@ -775,9 +791,11 @@ export class Board {
     this.draw();
   }
   commentAt(p, id) {
-    for (const [renderFrame, b] of this.outputs || []) {
-      if (!id && inside(p, b))
-        return { surface: 'render', renderFrame, x: (p.x - b.x) / b.w, y: (p.y - b.y) / b.h };
+    const frame = !id && this.outputs?.size && this.frameAt(p);
+    if (frame && this.outputs.has(frame.frameId)) {
+      if (!frame.latest) return null;
+      const b = this.outputs.get(frame.frameId);
+      return { surface: 'render', renderFrame: frame.frameId, x: (p.x - b.x) / b.w, y: (p.y - b.y) / b.h };
     }
     const b = this.nodes.get(id);
     if (b) {
@@ -805,53 +823,27 @@ export class Board {
         const moving = this.drag?.type === 'comment' && this.drag.pin === pin && this.drag.moved;
         const at = moving && this.drag.position ? this.drag.position : pin;
         if (at.surface === 'render' && !this.outputs.has(at.renderFrame)) return '';
-        return pinMarkup(pin, this.commentPoint(at), i, moving || pin.id === draft?.id, this.svg);
+        if (at.surface !== 'render' && at.surface !== 'frame' && !this.nodes.has(at.surface)) return '';
+        const point = this.commentPoint(at);
+        if (at.surface === 'frame' && this.outputs.has(this.frameAt(point)?.frameId)) return '';
+        return pinMarkup(pin, point, i, moving || pin.id === draft?.id, this.svg);
       })
       .join('');
   }
 
-  // Keep generated pixels separate from all editable nodes and hit targets.
-  resultBounds(f, nodes, frame = this.scene) {
-    if (!frame.latest && !this.hooks?.isRendering?.(frame)) return null;
-    const ratio = this.hooks.outputRatio(frame);
-    const w = Math.min(f.w, f.h * ratio * 1.25),
-      h = w / ratio;
-    const width = this.svg.clientWidth;
-    if (width < 630 && this.svg.clientHeight > width) {
-      const bottom = Math.max(f.y + f.h, ...nodes.map((b) => b.y + b.h));
-      return { x: f.x, y: bottom + 104, w, h };
-    }
-    const gap = clamp(width * 0.036, 32, 66);
-    let x = f.x + f.w + gap;
-    for (const b of nodes.slice().sort((a, b) => a.x - b.x)) {
-      if (b.y > f.y + h + 46 || b.y + b.h < f.y - 40 || b.x > x + w + gap) continue;
-      x = Math.max(x, b.x + b.w + gap);
-    }
-    return { x, y: f.y, w, h };
+  // Both tabs use the same paper. A render never participates in sizing the board.
+  layout(view) {
+    return frames(this.scene).map((frame) => {
+      const hasRender = Boolean(frame.latest || this.hooks.isRendering?.(frame));
+      const showRender = hasRender && !this.hooks.isDrawing?.(frame);
+      return { frame, box: frameBox(this.scene, view, frame), hasRender, showRender };
+    });
   }
-  layout(view, nodes) {
-    const boxes = frames(this.scene).map((frame) => ({ frame, box: frameBox(this.scene, view, frame) }));
-    // Lay out in spatial order, independent of which frame was last clicked.
-    boxes.sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
-    const occupied = [...nodes, ...boxes.map((entry) => entry.box)];
-    for (const entry of boxes) {
-      const f = entry.box;
-      const result = this.resultBounds(f, occupied, entry.frame);
-      if (!result) continue;
-      if ((boxes.length > 1 && result.x > f.x + f.w + 95) || result.y > f.y) {
-        // When a sibling blocks the right side, stay in this frame's column.
-        result.x = f.x;
-        result.y = f.y + f.h + 122;
-        for (const b of occupied.slice().sort((a, b) => a.y - b.y)) {
-          if (b.x + b.w + 18 < result.x || b.x > result.x + result.w + 18 || b.y > result.y + result.h + 104)
-            continue;
-          result.y = Math.max(result.y, b.y + b.h + 122);
-        }
-      }
-      entry.output = result;
-      occupied.push(result);
-    }
-    return boxes;
+  // Marquee selection and group expansion must skip the same hidden objects as the SVG.
+  visibleScene() {
+    if (!this.outputs?.size) return this.scene;
+    const visible = (o) => this.nodes.has(o.id);
+    return { ...this.scene, items: this.scene.items.filter(visible), photos: this.scene.photos.filter(visible) };
   }
   fit() {
     const W = this.svg.clientWidth,
@@ -861,7 +853,11 @@ export class Board {
     const top = W <= 550 ? (compact ? 135 : 150) : compact ? 86 : W < 660 ? 112 : 122;
     const bottom = W <= 700 ? (compact ? 155 : 186) : compact ? 148 : 169;
     const available = Math.max(100, H - top - bottom);
-    const width = W - (W < 650 ? 42 : W < 1000 ? 60 : 128);
+    const margin = W < 650 ? 21 : W < 1000 ? 30 : 64;
+    // Leave matching space for the inspector so picking a layer doesn't
+    // hide it behind its own controls or shift the view under the pointer.
+    const side = this.hooks?.layerInset?.() || margin;
+    const width = W - 2 * side;
     const a = aspect(this.scene.ratio);
     // Frame boxes already account for all visible space taken up by clipped art.
     const content = [...this.scene.photos, ...this.scene.items].filter((o) => !objectFrame(this.scene, o));
@@ -869,10 +865,7 @@ export class Board {
       const h = w / a;
       const f = { x: 0, y: 0, w, h, z: 1 };
       const cards = content.map((o) => visualBounds(o, pixelBox(o, f)));
-      for (const { box, output } of this.layout(f, cards)) {
-        cards.push(box);
-        if (output) cards.push(output);
-      }
+      for (const frame of frames(this.scene)) cards.push(frameBox(this.scene, f, frame));
       const left = Math.min(0, ...cards.map((b) => b.x)),
         right = Math.max(w, ...cards.map((b) => b.x + b.w));
       const start = Math.min(0, ...cards.map((b) => b.y)),
@@ -925,17 +918,25 @@ export class Board {
     const wire = this.link;
     const hot = wire?.target;
     const ink = wire ? palette[this.node(wire.id)?.ink ?? 1] : null;
-    const { items, photos } = s;
-    const lines = visibleConnections(s, this.selection, this.selected === 'frame', wire?.id);
+    const layout = this.layout(f);
+    this.outputs = new Map(layout.filter((e) => e.showRender).map((e) => [e.frame.frameId, e.box]));
     this.nodes.clear();
-    const objects = [...items, ...photos];
-    const groups = groupMembers(objects);
+    const owners = new Map();
+    for (const o of [...s.items, ...s.photos]) {
+      const owner = objectFrame(s, o);
+      // An object dragged across the image stays visible until it lands.
+      const moving = active && (active.id === o.id || active.nodes?.includes(o));
+      if (owner && this.outputs.has(owner.frameId) && !moving) continue;
+      owners.set(o, owner);
+      this.nodes.set(o.id, pixelBox(o, f));
+    }
+    const visible = this.visibleScene();
+    const { items, photos } = visible;
+    const lines = visibleConnections(visible, this.selection, this.selected === 'frame', wire?.id);
+    const groups = groupMembers([...items, ...photos]);
     const highlighted = (o) => (o.id === hot || o.groups?.includes(hot) ? ink : null);
-    for (const o of objects) this.nodes.set(o.id, pixelBox(o, f));
     const bounds = (o) => visualBounds(o, this.nodes.get(o.id));
-    const owners = new Map(objects.map((o) => [o, objectFrame(s, o)]));
-    this.freeBounds = objects.filter((o) => !owners.get(o)).map(bounds);
-    const layout = this.layout(f, this.freeBounds);
+    this.freeBounds = [...owners.keys()].filter((o) => !owners.get(o)).map(bounds);
     // At high zoom a connected card may be completely outside the window.
     // Keep it editable without moving either the camera or the actual photo.
     this.hooks.peek?.(
@@ -945,7 +946,6 @@ export class Board {
         return b.x + b.w < 36 || b.x > svg.clientWidth - 36 || b.y + b.h < 82 || b.y > svg.clientHeight - 92;
       })
     );
-    this.outputs = new Map(layout.filter((e) => e.output && e.frame.latest).map((e) => [e.frame.frameId, e.output]));
     const corner = (b) => Math.min(b.w * 0.04, b.h * 0.075, 26);
     const mask = `<defs>${layout
       .map(
@@ -953,18 +953,6 @@ export class Board {
           `<clipPath id="${clipId(frame)}" clipPathUnits="userSpaceOnUse"><rect ${box(area)} rx="${corner(area)}"/></clipPath>`
       )
       .join('')}</defs>`;
-    const render = layout
-      .map(({ frame, output }) => {
-        if (!output || !frame.latest) return '';
-        const clip = 'result-' + frame.frameId;
-        return `<g data-output="${frame.frameId}" aria-label="Generated image for ${escapeText(frame.name)}">
-        <defs><clipPath id="${clip}"><rect ${box(output)} rx="${corner(output)}"/></clipPath></defs>
-        <rect class="paper" rx="${corner(output)}" fill="white" ${box(output)}/>
-        <image href="${photoUrl(frame.latest)}" ${box(output)} preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>
-        <rect rx="${corner(output)}" fill="none" stroke="#ffffff80" ${box(output)}/>
-      </g>`;
-      })
-      .join('');
     const resize = this.tool === 'select' && !wire && this.selected === 'frame';
     const edges = resize
       ? ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se']
@@ -996,19 +984,25 @@ export class Board {
     const papers = layout
       .slice()
       .sort((a, b) => Number(a.frame === s) - Number(b.frame === s))
-      .map(({ frame, box: f }) => {
+      .map(({ frame, box: f, hasRender, showRender }) => {
         const focused = frame === s,
           selected = focused && selectedFrame;
         const lit = hot === 'frame' && wire.targetFrame === frame.frameId;
-        const chars = Math.max(3, Math.floor((f.w - (f.w < 100 ? 22 : f.w < 227 ? 50 : 143)) / 7));
+        const tabWidth = f.w >= 448 ? 196 : f.w >= 292 ? 152 : 76;
+        const titleWidth = hasRender ? (f.w - tabWidth) / 2 - 30 : f.w - (f.w < 100 ? 22 : f.w < 227 ? 50 : 143);
+        const chars = Math.max(0, Math.floor(titleWidth / 7));
         const title = escapeText(frame.name);
         const shortTitle = escapeText(
-          frame.name.length > chars ? frame.name.slice(0, chars - 1) + '…' : frame.name
+          chars < 2 ? '' : frame.name.length > chars ? frame.name.slice(0, chars - 1) + '…' : frame.name
         );
-        return `<g data-paper="${frame.frameId}" class="${focused ? 'focused' : ''}">
+        const image = showRender && frame.latest
+          ? `<image href="${photoUrl(frame.latest)}" ${box(f)} preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId(frame)})"/>`
+          : '';
+        const panel = hasRender ? `role="tabpanel" aria-labelledby="${showRender ? 'render' : 'drawing'}-${frame.frameId}"` : '';
+        return `<g data-paper="${frame.frameId}" id="paper-${frame.frameId}" ${panel} class="${focused ? 'focused' : ''}">
       <rect class="paper" fill="#fff" ${box(f)} rx="${corner(f)}"/>
-      ${focused ? guide : ''}
-      <rect data-frame="true" fill="transparent" rx="${corner(f)}" ${box(f)} stroke="${lit ? ink : selected ? blue : 'transparent'}" stroke-width="${lit ? 3 : selected ? 2 : 1}"/>
+      ${showRender ? image : focused ? guide : ''}
+      <rect data-frame="true" ${showRender ? `data-output="${frame.frameId}"` : ''} fill="transparent" rx="${corner(f)}" ${box(f)} stroke="${lit ? ink : selected ? blue : 'transparent'}" stroke-width="${lit ? 3 : selected ? 2 : 1}"/>
       ${focused ? edges : ''}<g transform="translate(${f.x} ${f.y - 39})" color="${selected ? '#185bc5' : focused ? '#4c4e54' : '#77797e'}" class="frameTitle" data-dimensions="true" role="button" aria-label="${title}"><title>${title} · Drag to move · Option-drag to duplicate · Double-click to rename</title>
         <rect x="-4" y="-7" width="${Math.max(52, f.w)}" height="26" fill="transparent"/>
         ${svgIcon('grip', -3, -3, 17)}
@@ -1019,7 +1013,8 @@ export class Board {
     const arrows = [],
       tips = [],
       outlines = [],
-      cards = [];
+      overlays = [],
+      cards = new Map();
     const links = [
       ...photos,
       ...items.filter((o) => o.target || o.id === this.selected || wire?.id === o.id),
@@ -1038,7 +1033,6 @@ export class Board {
         const x = left ? r.x - 7 : r.x + r.w + 7;
         const y = center(r).y;
         to = { x: x + (left ? -3 : 3), y };
-        const label = escapeText(groupLabel(s, groups, dest));
         // Show the whole target while connecting or inspecting the photo.
         // At rest a short bracket keeps the arrow anchored across empty gaps.
         const mark =
@@ -1046,10 +1040,12 @@ export class Board {
             ? `<rect ${box({ x: r.x - 7, y: r.y - 7, w: r.w + 14, h: r.h + 14 })} rx="10"
             fill="${color}" fill-opacity=".04" stroke-dasharray="${live ? 'none' : '5 4'}"/>`
             : `<path d="M${x} ${y - 10}v20" stroke-linecap="round"/>`;
-        if (showLine)
+        if (showLine) {
+          const label = escapeText(groupLabel(s, groups, dest));
           outlines.push(
             `<g pointer-events="none" aria-label="Mod ${i + 1} to ${label}" stroke="${color}" stroke-width="1.8">${mark}</g>`
           );
+        }
       } else if (t) {
         const pt = center(t),
           target = this.node(dest);
@@ -1099,31 +1095,33 @@ export class Board {
           );
       }
       if (isMod(p))
-        cards.push(cardMarkup(p, b, i, side, this.selected === p.id, highlighted(p), owners.get(p), f.w/s.width));
+        cards.set(p, cardMarkup(p, b, i, side, this.selected === p.id, highlighted(p), owners.get(p), f.w/s.width, overlays));
       else if (p.id === this.selected && !this.editPath && (p.tag || p.target))
-        cards.push(`<g data-node="${p.id}" class="port" data-port="${p.id}" role="button" aria-label="Connect shape">
+        overlays.push(`<g data-node="${p.id}" class="port" data-port="${p.id}" role="button" aria-label="Connect shape">
           <circle cx="${from.x}" cy="${from.y}" r="11" fill="transparent"/><circle cx="${from.x}" cy="${from.y}" r="6" fill="${color}" stroke="#fff" stroke-width="2"/></g>`);
     });
-    const sorted = items
-      .slice()
-      .sort((a, b) => Number(a.id === this.selected) - Number(b.id === this.selected));
-    const shapes = sorted.map((o) =>
-      itemMarkup(
+    // Selecting a lower layer should lift its handles, never its artwork.
+    const shapes = stackedNodes(visible).map((o) =>
+      cards.get(o) ?? itemMarkup(
         o,
         this.nodes.get(o.id),
         this.selected === o.id,
         highlighted(o),
         this.editPath === o.id,
         owners.get(o),
-        f.w/s.width
+        f.w/s.width,
+        false,
+        overlays
       )
     );
     const obstacles = [
-      ...layout.flatMap(({ box: f, output }) => [
-        { x: f.x, y: f.y - 50, w: f.w, h: 45 },
-        { x: f.x + f.w - Math.min(275, f.w), y: f.y + f.h, w: Math.min(275, f.w), h: 64 },
-        ...(output ? [{ x: output.x, y: output.y - 39, w: output.w, h: output.h + 92 }] : []),
-      ]),
+      ...layout.flatMap(({ box: f, frame }) => {
+        const w = Math.min(frame.latest ? 408 : 275, f.w);
+        return [
+          { x: f.x, y: f.y - 52, w: f.w, h: 48 },
+          { x: f.x + f.w - w, y: f.y + f.h, w, h: 64 },
+        ];
+      }),
       ...photos.map(bounds),
       ...items
         .filter((o) => o.type === 'point' || isLight(o))
@@ -1133,7 +1131,7 @@ export class Board {
           return { x: c.x - r, y: c.y - r, w: r * 2, h: r * 2 };
         }),
     ];
-    const tags = sorted
+    const tags = items
       .filter(
         (o) =>
           o.id === this.selected &&
@@ -1148,12 +1146,11 @@ export class Board {
     }
     svg.innerHTML = [
       mask,
-      render,
       papers,
       ...shapes,
       ...arrows,
+      ...overlays,
       ...tags,
-      ...cards,
       ...outlines,
       this.selectionMarkup(),
       this.penMarkup(),
@@ -1184,7 +1181,7 @@ export class Board {
     if (!source || !this.svg.contains(hit)) return null;
     const paper = this.frameAt(p, hit);
     this.link.targetFrame = paper?.frameId;
-    if (paper && hit.closest('[data-dimensions]')) return 'frame';
+    if (paper && (hit.closest('[data-dimensions]') || this.outputs?.has(paper.frameId))) return 'frame';
     const node = hit.closest('[data-node]')?.dataset.node;
     if (this.link.rewire && node === source.id) {
       this.link.detach = true;
@@ -1296,7 +1293,6 @@ export class Board {
       const paper =
         owner?.frameId ||
         el.closest('[data-paper]')?.dataset.paper ||
-        el.closest('[data-output]')?.dataset.output ||
         this.frameAt(p)?.frameId;
       this.activate(paper);
     }
@@ -1311,10 +1307,11 @@ export class Board {
       }
       return;
     }
-    if (!pan && el.closest('[data-output]')) {
+    if (!pan && el.closest('[data-output]') && !(this.tool === 'select' && e.altKey)) {
       this.selected = null;
       this.draw();
-      if (this.tool === 'select') this.hooks.inspect?.();
+      if (this.tool !== 'select') this.hooks.message('Switch to Drawing to edit this frame.', 2300);
+      else if (this.scene.latest) this.hooks.inspect?.();
       return;
     }
     if (!pan && this.tool === 'pen') return this.startPoint(start, p);
@@ -1324,7 +1321,7 @@ export class Board {
     const selecting = !pan && this.tool === 'select';
     const onHandle = grip || start.corner;
     if (selecting && item && e.shiftKey && !onHandle && !port) {
-      const toggled = expandGroups(this.scene, [item]);
+      const toggled = expandGroups(this.visibleScene(), [item]);
       const current = new Set(this.selection);
       const removing = current.has(item);
       for (const o of toggled)
@@ -1343,9 +1340,9 @@ export class Board {
           !edit &&
           !e.metaKey &&
           !e.ctrlKey &&
-          (this.multi?.has(id) || groupOf(item))))
+          (this.multi?.has(id) || (groupOf(item) && this.selected !== id))))
     ) {
-      if (!this.multi?.has(id) && item) this.selectNodes(expandGroups(this.scene, [item]));
+      if (!this.multi?.has(id) && item) this.selectNodes(expandGroups(this.visibleScene(), [item]));
       if (this.multi) {
         this.startSelectionDrag(start, el, grip, e.altKey);
         this.draw();
@@ -1524,7 +1521,7 @@ export class Board {
     }
     if (d.type === 'marquee') {
       d.rect = marquee(d.start, p);
-      const hits = hitNodes(this.scene, f, d.rect);
+      const hits = hitNodes(this.visibleScene(), f, d.rect);
       this.selectNodes(d.extend ? [...new Set([...d.initial, ...hits])] : hits);
     } else if (d.type === 'multi') {
       transformSelection(d, p, f, e.shiftKey);
@@ -1629,7 +1626,7 @@ export class Board {
     } else if (d.type === 'multi') {
       if (d.mode === 'rotate') this.hooks.hint('');
       if (d.moved) this.hooks.change();
-      else if (d.id) this.selectNodes(expandGroups(this.scene, [this.node(d.id)]));
+      else if (d.id && !this.selectedGroup) this.selectNodes(expandGroups(this.visibleScene(), [this.node(d.id)]));
     } else if (d.type === 'frame' || d.type === 'translate') {
       if (d.moved) this.hooks.change(false, d.view);
       else if (d.type === 'translate') {
@@ -1656,8 +1653,7 @@ export class Board {
     this.draw();
   }
   discardCopy(d) {
-    const key = isMod(d.origin) ? 'photos' : 'items';
-    this.scene[key] = this.scene[key].filter((o) => o.id !== d.id);
+    setLayerOrder(this.scene, stackedNodes(this.scene).filter((o) => o.id !== d.id));
     this.selected = d.origin.id;
   }
   revertDrag() {
@@ -1677,6 +1673,7 @@ export class Board {
     }
     if (d?.type === 'pan') this.view = d.view;
     if (d?.beforeCopy) {
+      delete this.scene.layerOrder;
       Object.assign(this.scene, d.beforeCopy);
       this.view = d.view;
       this.selected = d.selection.single;

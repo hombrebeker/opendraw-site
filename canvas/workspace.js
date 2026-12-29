@@ -6,15 +6,24 @@ import {
   reframe,
   stationaryNodes,
   validateScene,
-} from '../scene.js?v=259f4715d82f';
-import { frameBox, objectFrame, isMod } from '../geometry.js?v=259f4715d82f';
-import { cloneNodes, pruneGroups } from './selection.js?v=259f4715d82f';
+} from '../scene.js?v=c1af43f5bfa6';
+import { frameBox, objectFrame, isMod } from '../geometry.js?v=c1af43f5bfa6';
+import { cloneNodes, pruneGroups } from './selection.js?v=c1af43f5bfa6';
 
 export { frameBox };
 
 export const numbered = (what, n) => what + ' ' + String(n).padStart(2, '0');
 export const frames = (scene) => [scene, ...(scene.others || [])];
 export const findFrame = (scene, id) => frames(scene).find((f) => f.frameId === id);
+
+// The selected tab is a view preference, separate from undo and the render job.
+// Frames with a result default to Render unless the user returned to Drawing.
+export function setFrameTab(canvas, id, tab) {
+  const drawing = new Set(canvas.drawingFrames);
+  if (tab === 'drawing') drawing.add(id);
+  else drawing.delete(id);
+  canvas.drawingFrames = [...drawing];
+}
 
 function frameInfo({
   frameId,
@@ -214,15 +223,17 @@ function readCanvas(canvas) {
     return frameInfo({ ...meta, frameId, left, top, latest, prompt: data.prompt });
   };
   const clean = { ...validateScene(scene, true), ...readFrame(scene), others: scene.others.map(readFrame) };
-  for (const key of ['items', 'photos'])
-    clean[key].forEach((o, i) => {
-      const owner = scene[key][i].ownerFrame;
+  for (const key of ['items', 'photos']) {
+    const original = new Map(scene[key].map((o) => [o.id, o]));
+    clean[key].forEach((o) => {
+      const owner = original.get(o.id).ownerFrame;
       if (ids.has(owner)) o.ownerFrame = owner;
       if (o.target !== 'frame') return;
-      const target = scene[key][i].targetFrame;
+      const target = original.get(o.id).targetFrame;
       check(ids.has(target));
       o.targetFrame = target;
     });
+  }
   assignFrameOwners(clean);
   clean.comments.forEach((pin, i) => {
     if (pin.surface !== 'render') return;
@@ -231,6 +242,8 @@ function readCanvas(canvas) {
     pin.renderFrame = target;
   });
   const result = { id, name: name.trim(), scene: clean };
+  if (Array.isArray(canvas.drawingFrames))
+    result.drawingFrames = [...new Set(canvas.drawingFrames.filter((id) => ids.has(id)))];
   if (
     pos?.version === 2 &&
     finite(pos.width) &&
@@ -239,6 +252,7 @@ function readCanvas(canvas) {
   ) {
     const { x, y, w, h, z } = pos.view;
     result.pos = { version: 2, width: pos.width, height: pos.height, view: { x, y, w, h, z } };
+    if (finite(pos.layerInset)) result.pos.layerInset = pos.layerInset;
   }
   if (
     Array.isArray(penPoints) &&
@@ -286,6 +300,7 @@ export function readWorkspace(data) {
     const home = data.ui.home === true;
     if (!home && !open.includes(data.current)) open.push(data.current);
     workspace.ui = {open,home,dark:data.ui.dark===true};
+    if (data.ui.layersCollapsed === true) workspace.ui.layersCollapsed = true;
     if (validId(data.ui.dismissedDraft)) workspace.ui.dismissedDraft = data.ui.dismissedDraft;
   }
   return workspace;

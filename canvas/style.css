@@ -94,8 +94,7 @@ button:active,
 a:active {
   transform: scale(0.94);
 }
-button:disabled,
-[aria-disabled='true'] {
+button:disabled {
   pointer-events: none;
   opacity: 0.42;
 }
@@ -251,6 +250,7 @@ header > * {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.frameTabs [aria-selected='true'],
 #tabs button[aria-selected='true'],
 #tabs input {
   color: var(--ink);
@@ -309,6 +309,7 @@ header > * {
 }
 /* The white lens glides between choices inside a frosted track. */
 .canvases,
+.frameTabs,
 .dock,
 #tools {
   isolation: isolate;
@@ -361,16 +362,9 @@ header > * {
 #connection.offline::before {
   background: #df573f;
 }
-.download,
 #versions {
   height: 40px;
   width: 40px;
-}
-.download {
-  width: auto;
-  padding: 0 17px;
-  font-size: 13px;
-  font-weight: 530;
 }
 #versions svg {
   width: 19px;
@@ -653,6 +647,7 @@ main {
   stroke: var(--blue);
 }
 .frameControls {
+  container: frame / size;
   position: absolute;
   pointer-events: none;
   left: 0;
@@ -681,13 +676,48 @@ main {
 main:has(.frameName:not([hidden])) .focused .frameTitle text {
   visibility: hidden;
 }
-.frameControls button {
+.frameControls.current {
+  z-index: 1;
+}
+.frameControls button:enabled {
   pointer-events: auto;
 }
-.settings {
+.frameTabs {
   position: absolute;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 196px;
+  padding: 4px;
+  color: var(--sub);
+}
+.frameTabs button {
+  position: relative;
+  height: 30px;
+  padding: 0;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 570;
+  letter-spacing: -.1px;
+}
+.frameTabs button:focus-visible {
+  outline-offset: -1px;
+}
+.frameTabs svg {
+  width: 15px;
+  height: 15px;
+}
+.frameActions {
+  position: absolute;
+  display: flex;
+  align-items: center;
   right: -7px;
-  bottom: calc(100% + 18px);
+  bottom: calc(100% + 17px);
+  color: var(--sub);
+}
+.settings {
   height: 31px;
   padding: 0 8px;
   font-size: 12px;
@@ -709,19 +739,12 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
   top: 4px;
   right: 4px;
 }
-.result {
-  position: absolute;
-  inset: 0 auto auto 0;
-  pointer-events: none;
-  color: #626468;
-}
-.result.empty button { display: none; }
 .renderCloud {
   position:absolute;
   inset:0;
   overflow:hidden;
   pointer-events:none;
-  border-radius:var(--radius);
+  border-radius:min(4cqw, 7.5cqh, 26px);
   background:linear-gradient(152deg,#fff 12%,#f1f5f9 53%,#fffaf3 95%);
   box-shadow:inset 0 0 0 1px #ffffffbd,0 8px 34px #18253509;
 }
@@ -729,55 +752,42 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
   background:linear-gradient(152deg,#ffffffbf,#f4f7fcca 53%,#fffaf3bf);
 }
 .renderCloud canvas { display:block; width:100%; height:100%; }
-.resultTitle {
-  position: absolute;
-  bottom: calc(100% + 25px);
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 540;
-  white-space: nowrap;
-}
-.resultTitle svg {
-  height: 16px;
-  width: 16px;
-  stroke: currentColor;
-  color: #55585d;
-}
-.result button {
-  position: absolute;
-  pointer-events: auto;
-}
-.deleteRender {
-  bottom: calc(100% + 17px);
-  right: 27px;
-}
 .deleteRender:hover,
 .version [data-delete-render]:hover {
   color: #c23034;
   background: #fc494915;
-}
-.result.compact .deleteRender {
-  display: none;
-}
-.inspect {
-  bottom: calc(100% + 17px);
-  right: -7px;
 }
 .deleteRender svg,
 .inspect svg {
   width: 16px;
   height: 16px;
 }
+.download {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background-color: #ffffff70;
+}
+@container frame (width < 380px) or (height < 200px) {
+  .download {
+    right: 8px;
+    bottom: 8px;
+    width: 34px;
+    height: 34px;
+  }
+}
+@container frame (width < 52px) or (height < 52px) {
+  .download { display: none; }
+}
 .base {
-  top: calc(100% + 14px);
-  left: 0;
-  padding: 6px 13px 6px 9px;
-  gap: 8px;
+  padding: 0 10px;
   font-size: 12px;
-  font-weight: 510;
-  height: 33px;
+  font-weight: 540;
+  color: var(--sub);
+  height: 38px;
 }
 .switch {
   display: flex;
@@ -804,8 +814,10 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
 .base[aria-pressed='true'] .switch::before {
   transform: translateX(10px);
 }
-.compact .base span:last-child,
-.compact .resultTitle span {
+.shortBase .base {
+  padding: 0 7px;
+}
+.shortBase .base span:last-child {
   display: none;
 }
 .dock {
@@ -884,22 +896,20 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
   height: 30px;
 }
 
-.generate {
+.dock .generate {
   position: relative;
   min-width: 128px;
   height: 38px;
-  color: #17181b;
+  color: #fff;
   font-weight: 630;
   font-size: 14px;
   letter-spacing: -0.3px;
-  background: linear-gradient(168deg, #fff 38%, #ffffffed);
-  box-shadow: var(--lens);
+  background: #000;
+  box-shadow: 0 1px 4px #10131a24;
 }
 .generate:hover {
   transform: translateY(-1px);
-  box-shadow:
-    var(--lens),
-    0 6px 14px #10131a0c;
+  box-shadow: 0 4px 12px #10131a2b;
 }
 .generate:active {
   transform: scale(0.97);
@@ -911,7 +921,8 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
   width: 19px;
   height: 19px;
 }
-.dock.busy .generate svg {
+.dock.busy .generate svg,
+.frameTabs [aria-busy=true] svg {
   animation: spin 1.7s linear infinite;
 }
 @keyframes spin {
@@ -919,11 +930,36 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
     transform: rotate(360deg);
   }
 }
-.tiny .settings span {
-  display: none;
+/* Keep the switch centered between the draggable title and frame actions. */
+@container frame (width < 580px) {
+  .inspect:not([hidden]) ~ .settings span { display: none; }
+}
+@container frame (width < 448px) {
+  .frameTabs { width: 152px; }
+  .frameTabs svg, .frameTabs:not([hidden]) ~ .frameActions .settings span { display: none; }
+}
+@container frame (width < 354px) {
+  .inspect:not([hidden]) ~ .settings { display: none; }
+}
+@container frame (width < 292px) {
+  .frameTabs { width: 76px; }
+  .frameTabs span { display: none; }
+  .frameTabs svg { display: block; }
+}
+@container frame (width < 227px) {
+  .settings span { display: none; }
+}
+@container frame (width < 204px) {
+  .deleteRender:not([hidden]) + .inspect { display: none; }
+}
+@container frame (width < 136px) {
+  .frameTabs:not([hidden]) ~ .frameActions { display: none; }
+}
+@container frame (width < 100px) {
+  .settings { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dock.busy .generate svg { animation: none; }
+  .dock.busy .generate svg, .frameTabs [aria-busy=true] svg { animation: none; }
 }
 .mini .generate {
   min-width: 0;
@@ -1402,6 +1438,17 @@ select {
 #phase:not(:empty) {
   top: 76px;
 }
+/* The frame tabs occupy the same line as the old centered status bubble. */
+main:has(.dock.busy) #phase {
+  clip-path: inset(100%);
+}
+main:has(.frameTabs:not([hidden])) #hint {
+  top: auto;
+  bottom: 98px;
+}
+main:has(.frameTabs:not([hidden])):has(#toast:not([hidden])) #hint {
+  visibility: hidden;
+}
 main:has(#hint:not([hidden])) #phase {
   display: none;
 }
@@ -1479,13 +1526,6 @@ dialog img {
   }
 }
 @media (max-width: 915px) {
-  .download span {
-    display: none;
-  }
-  .download {
-    width: 40px;
-    padding: 0;
-  }
   #tools {
     gap: 3px;
   }
@@ -1546,7 +1586,6 @@ dialog img {
   .actions.right {
     gap: 6px;
   }
-  .download,
   #versions,
   #new {
     height: 34px;
@@ -1589,7 +1628,7 @@ dialog img {
   #custom input {
     font-size: 16px;
   }
-  #toast {
+  #toast, main:has(.frameTabs:not([hidden])) #hint {
     bottom: 121px;
   }
 }
@@ -1609,7 +1648,7 @@ dialog img {
   #zoom {
     bottom: 11px;
   }
-  #toast {
+  #toast, main:has(.frameTabs:not([hidden])) #hint {
     bottom: 65px;
   }
 }
@@ -1646,17 +1685,10 @@ dialog img {
   }
 }
 
-.frameControls:not(.current) .generate {
-  color: #575a61;
-}
 #frameLayers {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-.mini .settings {
-  right: -16px;
-  bottom: calc(100% + 16px);
 }
 @media (max-width: 390px) {
   #tabs button,
@@ -1702,9 +1734,6 @@ dialog img {
   margin-top: 4px;
 }
 
-.frameControls.micro .settings {
-  display: none;
-}
 .frameControls.micro .generate {
   height: 30px;
   width: 30px;
@@ -1713,11 +1742,8 @@ dialog img {
   width: 15px;
   height: 15px;
 }
-#drawing g[data-output] {
-  cursor: pointer;
-}
-#drawing[data-mode='comment'] g[data-output] {
-  cursor: crosshair;
+#drawing[data-mode='select'] [data-output] {
+  cursor: zoom-in;
 }
 @media (max-width: 355px) {
   #tabs button,
@@ -1754,14 +1780,18 @@ dialog img {
     bottom: 122px;
   }
 }
-.resultTitle.incomplete {
-  pointer-events: auto;
-  cursor: help;
-  color: #a25614;
-}
-.resultTitle.incomplete::after {
+.frameTabs .incomplete::after {
   content: '!';
-  font-weight: 700;
+  position: absolute;
+  right: 2px;
+  top: -3px;
+  border-radius: 50%;
+  width: 14px;
+  line-height: 14px;
+  font-size: 11px;
+  font-weight: 750;
+  background: #ffe6b0;
+  color: #87410b;
 }
 
 /* Selected objects keep their tag on the canvas. Materials live at the edge. */
@@ -1795,7 +1825,7 @@ dialog img {
   font-size:14px;
   letter-spacing:-.025em;
 }
-#inspector .propTitle strong {font-weight:660;}
+#inspector .propTitle strong {font-weight:660;overflow:hidden;text-overflow:ellipsis;max-width:168px}
 #inspector .propTitle svg {width:17px;height:17px;flex:none}
 #inspector .propTitle svg:last-child {width:15px;margin-left:auto;color:#696d74;transform:rotate(180deg)}
 #inspector .propTitle[aria-expanded=false] svg:last-child {transform:none}
@@ -1887,7 +1917,7 @@ dialog img {
 #tabs .closeTab:hover {background:var(--line);color:var(--ink)}
 .atHome header {z-index:8;background:var(--board)}
 .atHome main > :not(#canvasHome,#toast,#phase) {visibility:hidden!important;pointer-events:none!important}
-.atHome :is(.download,#versions) {display:none}
+.atHome #versions {display:none}
 .atHome :is(#toast,#phase) {z-index:10}
 #canvasHome {
   position:absolute;inset:84px 0 0;z-index:6;overflow:auto;background:var(--board);
@@ -2003,8 +2033,8 @@ dialog img {
   color:var(--ink);backdrop-filter:blur(24px) saturate(120%);
 }
 .dark :is(button,a):hover {background-color:var(--line)}
-.dark :is(#tools,.edit,#zoom,#new,.result,.resultTitle svg,#connection) {color:#d1d2d6}
-.dark #tools::before,.dark #tabs button[aria-selected=true],.dark #tabs input,.dark #homeTab[aria-selected=true] {
+.dark :is(#tools,.edit,#zoom,#new,#connection) {color:#d1d2d6}
+.dark .frameTabs [aria-selected=true],.dark #tools::before,.dark #tabs button[aria-selected=true],.dark #tabs input,.dark #homeTab[aria-selected=true] {
   background:linear-gradient(155deg,#515257,#404145);color:white;box-shadow:var(--lens)
 }
 .dark #tools [aria-pressed=true] {color:white}
@@ -2017,8 +2047,7 @@ dialog img {
 .dark #drawing .modCopy.empty {color:#73767d}
 .dark .dock .imageType {color:#d1d2d6}
 .dark .dock .imageType[aria-expanded=true] {background:#558eed29;color:var(--blue)}
-.dark .dock .generate {color:white;background:linear-gradient(155deg,#515257,#404145)}
-.dark .dock .generate:hover {background:#53555b}
+.dark .dock .generate {color:#000;background:#fff}
 .dark .base[aria-pressed=true] .switch {background:#518bff}
 .dark #selectionActions button,.dark .panelActions .done,.dark #finishPen {background:#45474c;color:white}
 .dark #groupTag.tagged {background:#245ace}
@@ -2040,8 +2069,154 @@ dialog img {
 .dark .demoDialog :is(#freshSample,#saveFile) {background:#f4f4f6;color:#17181b}
 .dark .demoDialog .dismiss {background-color:#34353a;color:var(--ink)}
 .dark #saveState:is([data-state=conflict],[data-state=error]) {color:#ff9681}
-.dark .resultTitle.incomplete {color:#ffca85}
 
+
+/* The list shares the inspector's glass and floats over the board when narrow. */
+#layersPanel {
+  position:absolute;
+  z-index:4;
+  top:88px;
+  left:var(--edge);
+  width:clamp(224px,18vw,252px);
+  max-height:calc(100dvh - 186px);
+  display:flex;
+  flex-direction:column;
+  border-radius:23px;
+  background:var(--glass),#ffffffca;
+  box-shadow:var(--rim),0 9px 36px #171e2410;
+  font-size:13px;
+  font-weight:530;
+  --selected:#e5efff;
+  --nested:#eff5ff;
+}
+.layerHeader {display:flex;align-items:center;padding:8px 10px;gap:2px}
+.layerHeader button {height:32px;width:32px;padding:0;color:var(--sub)}
+.layerHeader svg {width:17px;height:17px;stroke-width:1.9}
+#toggleLayers {
+  width:auto;
+  margin-right:auto;
+  padding:0 7px;
+  gap:9px;
+  font-size:14px;
+  font-weight:670;
+  letter-spacing:-.025em;
+  color:var(--ink);
+}
+#toggleLayers svg:first-child {width:18px;height:18px}
+#toggleLayers svg:last-child {width:14px;color:var(--sub);transform:rotate(180deg)}
+#toggleLayers[aria-expanded=false] svg:last-child {transform:none}
+#layerBackward svg {transform:rotate(180deg)}
+#layersPanel:has(#toggleLayers[aria-expanded=false]) {width:auto;border-radius:30px}
+#layersPanel:has(#toggleLayers[aria-expanded=false]) .layerHeader {padding:5px 8px}
+#layerList {
+  border-top:1px solid var(--line);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:7px;
+  scroll-padding:7px;
+}
+#layerList:empty {display:none}
+.layerRow {
+  position:relative;
+  min-height:38px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:6px 8px 6px calc(21px + 15px * var(--level));
+  border-radius:11px;
+  cursor:grab;
+  touch-action:pan-y;
+  outline:none;
+}
+.layerRow+.layerRow {margin-top:2px}
+.layerRow:hover {background:var(--line)}
+.layerRow:focus-visible {box-shadow:inset 0 0 0 1.5px var(--blue)}
+.layerRow svg {
+  display:block;
+  width:18px;
+  height:18px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex:none;
+}
+.layerIcon {
+  flex:none;
+  width:22px;
+  height:22px;
+  display:grid;
+  place-items:center;
+  color:var(--swatch,currentColor);
+}
+.layerIcon svg {filter:drop-shadow(0 0 .5px #51535d55)}
+.layerIcon img {width:22px;height:22px;object-fit:cover;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+.layerText {min-width:0;flex:1}
+.layerText > * {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.layerFrame {font-weight:720;cursor:pointer}
+.layerGroup {font-weight:665}
+.layerRow .layerFold {
+  width:22px;
+  height:32px;
+  margin-left:-21px;
+  margin-right:-10px;
+  padding:4px;
+  cursor:pointer;
+  stroke-width:2;
+}
+.layerFold use {pointer-events:none}
+.layerRow[aria-expanded=false] .layerFold {transform:rotate(-90deg)}
+.layerRow .layerGrip {width:15px;color:var(--sub);touch-action:none;opacity:.45}
+.layerRow:hover .layerGrip {opacity:1}
+.layerRow.member {background:var(--nested)}
+.layerRow.partial .layerIcon {color:var(--blue)}
+.layerRow.partial[aria-expanded=false] {background:var(--nested)}
+.layerRow[aria-selected=true] {background:var(--selected);color:var(--blue);font-weight:650}
+.layerRow[aria-selected=true] .layerGrip {color:inherit;opacity:.8}
+.layerRow.dragging {color:var(--sub);background:var(--line)}
+#layerList.reordering,#layerList.reordering * {cursor:grabbing}
+.layerRow:is(.before,.after)::after {
+  content:"";position:absolute;height:2px;
+  border-radius:2px;
+  background:var(--blue);
+  left:calc(15px * var(--drop-level) + 4px);right:4px;
+}
+.layerRow.before::after {top:-2px}
+.layerRow.after::after {bottom:-2px}
+#layerStatus {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dark #layersPanel {background:var(--glass),#1f2023dc;--selected:#23416a;--nested:#2a3341}
+.dark .layerRow[aria-selected=true] {color:#acd0ff}
+@media(max-height:630px) {
+  #layersPanel {top:66px;max-height:calc(100dvh - 145px)}
+}
+@media(max-width:960px) {
+  #layersPanel:has(#toggleLayers[aria-expanded=false]) .layerHeader {padding:4px}
+  #toggleLayers[aria-expanded=false] {width:32px;font-size:0;gap:0}
+  #toggleLayers[aria-expanded=false] svg:last-child {display:none}
+}
+@media(max-width:700px) {
+  #layersPanel {
+    top:auto;
+    bottom:calc(max(15px,env(safe-area-inset-bottom)) + 102px);
+    max-height:calc(100dvh - 200px);
+    width:min(264px,calc(100vw - 26px));
+  }
+  #layersPanel:has(#toggleLayers[aria-expanded=false]) {bottom:calc(max(15px,env(safe-area-inset-bottom)) + 60px);left:calc(var(--edge) + 75px)}
+  #layersPanel:has(#toggleLayers[aria-expanded=false]) .layerHeader {padding:1px}
+  .layerRow {min-height:44px}
+  .layerRow .layerGrip {width:30px;height:32px;padding:6px}
+}
+@media(max-width:550px) {
+  #layersPanel {max-height:calc(100dvh - 228px)}
+  main:has(#toggleLayers[aria-expanded=true]) #inspector {visibility:hidden}
+}
+@media(max-height:580px) and (max-width:700px) {
+  #layersPanel {bottom:100px;max-height:calc(100dvh - 182px)}
+  #layersPanel:has(#toggleLayers[aria-expanded=false]) {bottom:58px}
+  .edit,#zoom {bottom:58px}
+}
 
 #home {padding:0;}
 #see {padding:9px 16px; font-weight:550; font-size:14px;}

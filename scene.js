@@ -1,4 +1,4 @@
-import { inFrame, objectFrame, isMod, footprint, pixelBox, center, project, rotate } from './geometry.js?v=259f4715d82f';
+import { inFrame, objectFrame, isMod, footprint, pixelBox, center, project, rotate } from './geometry.js?v=c1af43f5bfa6';
 export { inFrame, footprint, isMod };
 
 // Previously saved compound paths can have many more vertices than a new Pen path.
@@ -94,6 +94,24 @@ export function commentPosition(scene, comment) {
 export function tagsForNodes(tags, nodes) {
   const ids = new Set(nodes.flatMap((node) => node.groups || []));
   return (tags || []).filter((tag) => ids.has(tag.id));
+}
+
+// Drawings and Mods have different storage and generation rules, but share
+// one paint order. Old canvases paint the cards last. New nodes go on top.
+export function stackedNodes(scene) {
+  const nodes = [...scene.items, ...scene.photos];
+  if (!scene.layerOrder) return nodes;
+  const rank = new Map(scene.layerOrder.map((id, i) => [id, i]));
+  return nodes.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+}
+
+export function setLayerOrder(scene, stack) {
+  scene.items = stack.filter((o) => !isMod(o));
+  scene.photos = stack.filter(isMod);
+  // Only interleaved stacks need an extra field. Keep both arrays in paint
+  // order for numbered guides, saved drafts and older readers.
+  if (scene.items.some((o, i) => o !== stack[i])) scene.layerOrder = stack.map((o) => o.id);
+  else delete scene.layerOrder;
 }
 
 // A group can be a reference target even when it has no tag. Include nested
@@ -251,6 +269,8 @@ export function validateScene(raw, draft = false) {
   const membership = (o) => {
     // A detached guide may overlap the paper and still be linked as a reference.
     const placement = o.ownerFrame === null ? { ownerFrame: null } : {};
+    if (draft && Number.isSafeInteger(o.layerIndex) && o.layerIndex > 0 && o.layerIndex < 1e9)
+      placement.layerIndex = o.layerIndex;
     if (o.groups === undefined) return placement;
     check(Array.isArray(o.groups) && o.groups.length <= 132 && new Set(o.groups).size === o.groups.length);
     check(o.groups.every((id) => typeof id === 'string' && /^[a-zA-Z0-9-]{1,64}$/.test(id)));
@@ -318,6 +338,7 @@ export function validateScene(raw, draft = false) {
       ...readPaint(p),
       ...(p.type === 'mod' ? { type: 'mod' } : {}),
       ...(p.type === 'mod' && p.autoRole === true ? { autoRole: true } : {}),
+      ...(draft && p.file && typeof p.imageTitle === 'string' ? { imageTitle: p.imageTitle.slice(0, 80) } : {}),
       ...(!draft && p.target && p.referenceOnly === true ? { referenceOnly: true } : {}),
       file: p.file,
       rotation: n(p.rotation ?? 0, -180, 180),
@@ -389,6 +410,10 @@ export function validateScene(raw, draft = false) {
     groupTags,
     comments,
   };
+  if (Array.isArray(raw.layerOrder) && raw.layerOrder.length <= 132) {
+    scene.layerOrder = raw.layerOrder;
+    setLayerOrder(scene, stackedNodes(scene));
+  }
   if (draft) return scene;
   const active = activeScene(scene);
   check(imageType !== 'Other' || scene.imageIdea, 'Describe your custom image type before generating.');
