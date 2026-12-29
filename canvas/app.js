@@ -12,11 +12,11 @@ import {
   readWorkspace,
   removeCanvas,
   removeFrame,
-} from './workspace.js?v=a41c0188cf8d';
-import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js?v=a41c0188cf8d';
-import { createLibrary } from './library.js?v=a41c0188cf8d';
-import { createInspector } from './inspector.js?v=a41c0188cf8d';
-import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=a41c0188cf8d';
+} from './workspace.js?v=5ea7d44baf24';
+import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js?v=5ea7d44baf24';
+import { createLibrary } from './library.js?v=5ea7d44baf24';
+import { createInspector } from './inspector.js?v=5ea7d44baf24';
+import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=5ea7d44baf24';
 import {
   aspect,
   clamp,
@@ -34,7 +34,7 @@ import {
   palette,
   roles,
   validateScene,
-} from '../scene.js?v=a41c0188cf8d';
+} from '../scene.js?v=5ea7d44baf24';
 
 const $ = (s) => document.querySelector(s);
 const icon = (name) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -282,8 +282,8 @@ function penUI(drawing, editing, count, redo) {
     const bottom = board.svg.clientHeight - v.y - v.h;
     help.classList.toggle('raised', offset > -160 && offset < 320 && bottom > 90 && bottom < 196);
   }
-  $('#back').disabled = !(count || past.length);
-  $('#forward').disabled = !(redo || (!count && future.length));
+  $('#back').disabled = movingRender || !(count || past.length);
+  $('#forward').disabled = movingRender || !(redo || (!count && future.length));
 }
 function finishPath() {
   if (board.tool === 'pen' || board.editPath) board.finishPen();
@@ -419,7 +419,7 @@ function openCanvas(canvas = null) {
   updateTabs();
 }
 function history(from, to) {
-  if (!from.length) return;
+  if (movingRender || !from.length) return;
   to.push({ saved, pos: viewport() });
   const { saved: previous, pos } = from.pop();
   const tool = board.tool;
@@ -1329,7 +1329,7 @@ document.addEventListener(
   true
 );
 document.addEventListener('keydown', (e) => {
-  if (prefs.home || e.defaultPrevented) return;
+  if (prefs.home || movingRender || e.defaultPrevented) return;
   if (e.target.closest('.canvases') && (editing(e.target) || ['Enter',' ','F2'].includes(e.key))) return;
   if (document.querySelector('dialog[open]') || !loaded || account.visible()) return;
   if (e.key === 'Escape') {
@@ -1489,7 +1489,7 @@ for (const pane of document.querySelectorAll('.glass,#panel,#historyPanel')) {
   pane.addEventListener('pointerleave', () => pane.style.removeProperty('--glint'));
 }
 
-import {autosave, example, importImage} from './local.js?v=a41c0188cf8d';
+import {autosave, example, importImage} from './local.js?v=5ea7d44baf24';
 const exampleDialog=$('#sample');
 $('#see').onclick=()=>exampleDialog.showModal();
 exampleDialog.onclick=e=>{if(e.target===exampleDialog || e.target.closest('button'))exampleDialog.close()};

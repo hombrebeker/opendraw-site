@@ -1,0 +1,85 @@
+#welcome {
+  --hero-h: clamp(28rem, 38vw, 44rem);
+  --stage-width: 100vw;
+  --art: url('/art/bridge.jpg');
+  --tint: #263d34;
+  --fx: .56;
+  --fy: .375;
+  --size: max(94vw, calc(1.24 * var(--hero-h)));
+  align-items: flex-end;
+  padding-bottom: clamp(3rem, 5.5vw, 7.5rem);
+}
+header {
+  top: clamp(1.75rem, 3vw, 4rem);
+  right: var(--inset);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wordmark { font-size: clamp(1.25rem, 1.75vw, 2rem); }
+header .glass {
+  background: #0c191873;
+  font-size: .94rem;
+  font-weight: 550;
+  padding: .72rem 1.25rem;
+  border-radius: 5rem;
+  text-decoration: none;
+}
+header .glass:hover { background: #0c1918aa; }
+header .glass span, nav span { margin-left: .45em; }
+.licenseTitle p { margin-bottom: 1.1rem; font-size: clamp(1rem, 1.25vw, 1.4rem); }
+.termsLink { display: inline-block; margin-top: 1.5rem; font-weight: 550; }
+h1 { font-size: clamp(3.2rem, 5.5vw, 7rem); max-width: 12ch; text-wrap: balance; }
+.artLabel { font-size: 1rem; text-decoration: none; }
+.artLabel small { font-size: .875rem; }
+.artLabel:hover { text-decoration: underline; }
+article {
+  padding: clamp(3rem, 6vw, 8rem) max(var(--inset), (100vw - 72rem) / 2);
+  background: #fcfcfb;
+  color: #131617;
+}
+article > p {
+  font-size: clamp(1.7rem, 3vw, 3.25rem);
+  font-weight: 420;
+  letter-spacing: -.043em;
+  line-height: 1.22;
+  max-width: 36ch;
+  text-wrap: balance;
+  margin-bottom: clamp(3rem, 5vw, 6rem);
+}
+article section {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  gap: 6%;
+  border-top: 1px solid #d2d6d4;
+  padding-block: clamp(1.8rem, 3.3vw, 3.7rem);
+}
+article h2 { font-size: clamp(1.35rem, 1.95vw, 2rem); font-weight: 570; line-height: 1.25; letter-spacing: -.035em; }
+section div p { text-wrap: pretty; }
+article section p {
+  font-size: clamp(1.05rem, 1.35vw, 1.28rem);
+  letter-spacing: -.01em;
+  line-height: 1.6;
+  color: #464c50;
+}
+article p + p { margin-top: 1em; }
+article a { color: #131617; font-weight: 580; }
+article nav { border-top: 1px solid #d2d6d4; display: flex; flex-wrap: wrap; gap: 1.25rem 3rem; padding-top: 2rem; }
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  #welcome { --hero-h: clamp(23rem, 67vw, 33rem); --stage-width: max(105vw, 35rem); min-height: var(--hero-h); }
+  #welcome::before { background: linear-gradient(160deg, #080d1144, #080d1130 28%, #080d11ed 92%); }
+  .licenseTitle, header { z-index: 1; }
+  .licenseTitle { align-self: flex-start; padding-bottom: 1.15rem; }
+  .licenseTitle p { margin-bottom: .7rem; }
+  .termsLink { margin-top: 1rem; font-size: .9rem; }
+  h1 { font-size: clamp(2.55rem, 8.45vw, 4.5rem); }
+  .artLabel { top: auto; bottom: 1.35rem; display: flex; gap: .4rem; align-items: baseline; }
+  .artLabel, .artLabel small { font-size: .77rem; }
+  .artLabel small::before { content: '· '; }
+  header .glass { font-size: .85rem; padding-inline: 1rem; }
+  article section { grid-template-columns: 1fr; gap: .9rem; }
+}
+@media (max-width: 375px) {
+  .wordmark { font-size: 1.1rem; }
+  header .glass span { display: none; }
+}

@@ -15,7 +15,7 @@ import {
   reframe,
   stationaryNodes,
   offsetStationary,
-} from '../scene.js?v=a41c0188cf8d';
+} from '../scene.js?v=5ea7d44baf24';
 
 import {
   center,
@@ -29,9 +29,9 @@ import {
   penGeometry,
   penContours,
   penPath,
-} from '../geometry.js?v=a41c0188cf8d';
-import { duplicateFrame, frames, frameBox, focusFrame, findFrame } from './workspace.js?v=a41c0188cf8d';
-import { groupDrawing } from './join.js?v=a41c0188cf8d';
+} from '../geometry.js?v=5ea7d44baf24';
+import { duplicateFrame, frames, frameBox, focusFrame, findFrame } from './workspace.js?v=5ea7d44baf24';
+import { groupDrawing } from './join.js?v=5ea7d44baf24';
 import {
   cloneNodes,
   connectionTarget,
@@ -48,7 +48,7 @@ import {
   selectionBox,
   transformSelection,
   visibleConnections,
-} from './selection.js?v=a41c0188cf8d';
+} from './selection.js?v=5ea7d44baf24';
 
 const movingObjects = (d) => d.type === 'move' || (d.type === 'multi' && d.mode === 'move');
 function restoreNode(o, origin) {
@@ -64,7 +64,7 @@ const svgIcon = (name, x, y, size = 15) =>
   `<use href="#${name}" x="${x}" y="${y}" width="${size}" height="${size}" stroke="currentColor" stroke-width="2" fill="none"/>`;
 export const escapeText = (s) =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-import { photoUrl } from './local.js?v=a41c0188cf8d';
+import { photoUrl } from './local.js?v=5ea7d44baf24';
 export { photoUrl };
 const blue = '#4182ff';
 const linkHint = 'Drag to a subject, Mod, frame name or blank space in a frame';

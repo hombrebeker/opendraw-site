@@ -77,7 +77,7 @@ figcaption{display:flex;align-items:center;justify-content:space-between;font-si
 .invitation{width:min(32vw,36rem)}
 .invitation p{margin-top:1.55rem;text-wrap:pretty}
 .invitation .button{margin-top:2rem}
-.note{max-width:28ch}
+.note{max-width:40ch}
 footer{display:flex;align-items:center;gap:4.2vw;padding:clamp(2.5rem,4.5vw,6rem) var(--inset);background:#090c0e;font-size:clamp(.94rem,1.14vw,1.2rem)}
 footer .wordmark{font-size:clamp(1.3rem,1.72vw,2.1rem);margin-right:auto}
 footer button:hover{text-decoration:underline}
@@ -124,7 +124,7 @@ dialog::backdrop{background:#020508d9;-webkit-backdrop-filter:blur(12px);backdro
   .invitation{width:100%;max-width:36rem}
   .invitation .note{max-width:unset;font-size:.875rem}
   footer{display:grid;grid-template-columns:1fr auto;gap:1.6rem}
-  footer .wordmark{grid-column:1/-1}
+  footer .wordmark,footer .wordmark+div{grid-column:1/-1}
   #cinema p{font-size:.89rem}#cinema a{display:block;margin:.35rem 0 0}
 }
 @media(max-width:460px){
@@ -133,7 +133,7 @@ dialog::backdrop{background:#020508d9;-webkit-backdrop-filter:blur(12px);backdro
   #watch{font-size:.9rem;gap:.5em}
   .redSail::after{background:linear-gradient(180deg,transparent 8rem,#081717 18rem)}
 }
-@media(max-width:375px){.actions{gap:.82rem}.actions .button{padding:0 .95rem}.actions .button svg{display:none}}
+@media(max-width:375px){#intro{font-size:8vw}.actions{gap:.82rem}.actions .button{padding:0 .95rem}.actions .button svg{display:none}}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .paintingWave{display:none}

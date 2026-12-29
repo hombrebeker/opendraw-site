@@ -1,4 +1,4 @@
-import { inFrame, objectFrame, isMod, footprint, pixelBox, center, project, rotate } from './geometry.js?v=a41c0188cf8d';
+import { inFrame, objectFrame, isMod, footprint, pixelBox, center, project, rotate } from './geometry.js?v=5ea7d44baf24';
 export { inFrame, footprint, isMod };
 
 // Previously saved compound paths can have many more vertices than a new Pen path.
