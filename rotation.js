@@ -1,4 +1,4 @@
-import { pointPainter, randomStream } from './cloud.js';
+import { pointPainter, randomStream } from './cloud.js?v=9412975d5865';
 
 export const holdTime = 8000;
 export const dissolveTime = 3400;

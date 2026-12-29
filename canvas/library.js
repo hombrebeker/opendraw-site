@@ -1,6 +1,6 @@
-import {frames} from './workspace.js';
-import {itemMarkup,photoUrl} from './board.js';
-import {objectFrame, pixelBox, frameBox} from '../geometry.js';
+import {frames} from './workspace.js?v=9412975d5865';
+import {itemMarkup,photoUrl} from './board.js?v=9412975d5865';
+import {objectFrame, pixelBox, frameBox} from '../geometry.js?v=9412975d5865';
 
 // Render small, read-only previews. No board listeners, account operations or
 // saved bitmap copies are needed. A generated frame shows its latest image.

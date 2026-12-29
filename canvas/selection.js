@@ -1,4 +1,4 @@
-import { connectable, groupMembers, groupOf, isLight, palette } from '../scene.js';
+import { connectable, groupMembers, groupOf, isLight, palette } from '../scene.js?v=9412975d5865';
 import {
   center,
   frameBox,
@@ -8,7 +8,7 @@ import {
   pixelBox,
   rotate,
   rotatedBounds,
-} from '../geometry.js';
+} from '../geometry.js?v=9412975d5865';
 
 const all = (s) => [...s.items, ...s.photos];
 export function expandGroups(scene, nodes) {

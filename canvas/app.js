@@ -11,11 +11,11 @@ import {
   numbered,
   readWorkspace,
   removeFrame,
-} from './workspace.js';
-import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js';
-import { createLibrary } from './library.js';
-import { createInspector } from './inspector.js';
-import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js';
+} from './workspace.js?v=9412975d5865';
+import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js?v=9412975d5865';
+import { createLibrary } from './library.js?v=9412975d5865';
+import { createInspector } from './inspector.js?v=9412975d5865';
+import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=9412975d5865';
 import {
   aspect,
   clamp,
@@ -33,7 +33,7 @@ import {
   palette,
   roles,
   validateScene,
-} from '../scene.js';
+} from '../scene.js?v=9412975d5865';
 
 const $ = (s) => document.querySelector(s);
 const icon = (name) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -1466,7 +1466,7 @@ for (const pane of document.querySelectorAll('.glass,#panel,#historyPanel')) {
   pane.addEventListener('pointerleave', () => pane.style.removeProperty('--glint'));
 }
 
-import {autosave, example, importImage} from './local.js';
+import {autosave, example, importImage} from './local.js?v=9412975d5865';
 const exampleDialog=$('#sample');
 $('#see').onclick=()=>exampleDialog.showModal();
 exampleDialog.onclick=e=>{if(e.target===exampleDialog || e.target.closest('button'))exampleDialog.close()};

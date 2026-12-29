@@ -1,5 +1,5 @@
-import {appearance, clamp, isLight, isMod, paintLimits, setLightSize} from '../scene.js';
-import {oneGroup} from './selection.js';
+import {appearance, clamp, isLight, isMod, paintLimits, setLightSize} from '../scene.js?v=9412975d5865';
+import {oneGroup} from './selection.js?v=9412975d5865';
 
 const kinds = {box:'Rectangle',ellipse:'Ellipse',pencil:'Drawing',pen:'Pen path',point:'Point'};
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;

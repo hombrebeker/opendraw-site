@@ -6,9 +6,9 @@ import {
   reframe,
   stationaryNodes,
   validateScene,
-} from '../scene.js';
-import { frameBox, objectFrame, isMod } from '../geometry.js';
-import { cloneNodes, pruneGroups } from './selection.js';
+} from '../scene.js?v=9412975d5865';
+import { frameBox, objectFrame, isMod } from '../geometry.js?v=9412975d5865';
+import { cloneNodes, pruneGroups } from './selection.js?v=9412975d5865';
 
 export { frameBox };
 
