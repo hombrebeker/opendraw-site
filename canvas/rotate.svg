@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26">
+  <defs><path id="turn" d="M8 2 3 6l5 5M4 6c10 0 16 6 16 16M15 17l5 5 4-5"/></defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#turn" stroke="#fff" stroke-width="4"/>
+    <use href="#turn" stroke="#16191f" stroke-width="2"/>
+  </g>
+</svg>

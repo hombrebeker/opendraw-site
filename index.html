@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b0c">
+  <meta name="description" content="Sketch a scene, place a light and connect a reference. Try OpenDraw’s canvas in your browser or watch the 28-second film.">
+  <meta property="og:title" content="OpenDraw — A visual canvas for image generation">
+  <meta property="og:description" content="Sketch the scene. Set the light. Keep drawing.">
+  <meta property="og:image" content="https://opendraw.co/art/red-sail.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/opendraw-icon.png">
+  <link rel="preload" href="/vendor/Manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/art/ginevra.jpg" as="image">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/art.css">
+  <title>OpenDraw — A visual canvas for image generation</title>
+  <script type="module" src="/site.js"></script>
+</head>
+<body>
+  <main>
+    <section id="welcome" data-effect="cloud" aria-labelledby="intro">
+      <div class="artScene" aria-hidden="true">
+        <div class="portrait"><canvas class="paintingWave" hidden></canvas></div>
+        <div class="refraction"></div>
+      </div>
+      <canvas id="dissolve" aria-hidden="true" hidden></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <header>
+        <a class="wordmark" href="/" aria-label="OpenDraw home"><img src="/opendraw-symbol.svg" alt=""><span><strong>Open</strong>draw</span></a>
+      </header>
+      <div class="introBlock">
+        <h1 id="intro">An image generation<br>canvas for creative<br>people.</h1>
+        <div class="actions">
+          <a class="button glass" href="/canvas/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l2-6L17 3q2-2 4 0t0 4L9 19zM14 6l4 4M5 15l4 4"/></svg>Try the canvas</a>
+          <button id="watch" aria-haspopup="dialog"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.6"/><path d="M11.5 9.5 19 14l-7.5 4.5Z" fill="currentColor"/></svg>Watch the film <span>0:28</span></button>
+        </div>
+        <p class="soon">Mac download coming soon</p>
+      </div>
+      <div class="credit"><span>Created by <a href="https://x.com/martinbekerman" rel="noopener noreferrer">Bek</a></span><a href="#tools">How it works</a></div>
+      <div class="artLabel">
+        <cite>Ginevra de’ Benci</cite>
+        <small>Leonardo da Vinci · c. 1474–1478</small>
+      </div>
+    </section>
+
+    <section id="tools" aria-labelledby="making">
+      <div class="story">
+        <h2 id="making">From a line <br>to a landscape.</h2>
+        <div class="steps">
+          <h3><button aria-expanded="true" aria-controls="sketch" data-step="draw" data-start="2.63" data-stop="8.28">Draw and tag</button></h3>
+          <p id="sketch">Sketch a triangle and a hull. Tap the plus and describe the object as a boat with a red sail.</p>
+          <h3><button aria-expanded="false" aria-controls="sun" data-step="light" data-start="10.05" data-stop="11.78">Place a light</button></h3>
+          <p id="sun" hidden>Drop a light above the boat. Drag to make it larger, then choose its color and softness.</p>
+          <h3><button aria-expanded="false" aria-controls="mod" data-step="reference" data-start="13.36" data-stop="16.52">Connect a reference</button></h3>
+          <p id="mod" hidden>Drag a reference image onto the canvas to make a Mod. Connect its dot to the frame to borrow Monet’s water lilies for the scene.</p>
+          <h3><button aria-expanded="false" aria-controls="render" data-step="result" data-start="16.93" data-stop="21.21">Generate and refine</button></h3>
+          <p id="render" hidden>In the Mac app, the render appears beside the drawing. Move the light, change the sail, or pin a comment before generating again.</p>
+        </div>
+      </div>
+      <figure>
+        <div class="viewer">
+          <img id="still" src="/art/draw.jpg" loading="lazy" alt="A drawing of a sailboat tagged as an object with a red sail.">
+          <video id="chapter" muted playsinline preload="none" aria-hidden="true"></video>
+        </div>
+        <figcaption><span>Red Sail · Example scene</span><button type="button" id="replay">Replay step</button></figcaption>
+      </figure>
+    </section>
+
+    <section class="redSail" aria-labelledby="try">
+      <img src="/art/red-sail.jpg" alt="The example render. A scarlet sail catches golden light on a pond surrounded by willows." loading="lazy">
+      <div class="invitation">
+        <h2 id="try">Make it yours.</h2>
+        <p>Move the boat, change the light, or start a blank canvas. Save a PNG of your sketch right in your browser.</p>
+        <a class="button glass" href="/canvas/">Open the demo</a>
+        <p class="note">Live image generation is coming to the Mac app.</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="wordmark" href="#welcome" aria-label="OpenDraw, back to top"><img src="/opendraw-symbol.svg" alt=""><span><strong>Open</strong>draw</span></a>
+    <div>Created by <a href="https://x.com/martinbekerman" rel="noopener noreferrer">Bek</a></div>
+    <button id="sources" aria-haspopup="dialog">Artwork credits</button>
+  </footer>
+  <dialog id="cinema" aria-label="OpenDraw product film">
+    <button class="close" aria-label="Close film">×</button>
+    <video id="film" playsinline controls preload="none" poster="/art/red-sail.jpg" aria-label="OpenDraw, a 28-second film with music">
+      <source src="/opendraw.mp4" type="video/mp4">
+      <track kind="captions" src="/opendraw.vtt" srclang="en" label="English">
+    </video>
+    <p>Red Sail · Example render, shown in an edited sequence. <a href="/opendraw.mp4" download="OpenDraw.mp4">Download film</a></p>
+  </dialog>
+  <dialog id="credits" aria-labelledby="artCredit">
+    <button class="close" aria-label="Close artwork credits">×</button>
+    <h2 id="artCredit">Artwork credits</h2>
+    <p>Open access images from the National Gallery of Art, Washington, animated for OpenDraw.</p>
+    <ul>
+      <li>Leonardo da Vinci, <a href="https://www.nga.gov/artworks/50724-ginevra-de-benci-obverse">Ginevra de’ Benci</a></li>
+      <li>Vincent van Gogh, <a href="https://www.nga.gov/artworks/106382-self-portrait">Self-Portrait</a></li>
+      <li>Johannes Vermeer, <a href="https://www.nga.gov/artworks/60-girl-red-hat">Girl with the Red Hat</a></li>
+      <li>Claude Monet, <a href="https://www.nga.gov/artworks/74796-japanese-footbridge">The Japanese Footbridge</a></li>
+    </ul>
+    <p><i>Red Sail</i> is an AI-generated example made for the film. <a href="/vendor/Manrope.LICENSE">Manrope font license</a></p>
+  </dialog>
+</body>
+</html>
