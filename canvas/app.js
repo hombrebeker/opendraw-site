@@ -13,6 +13,8 @@ import {
   removeFrame,
 } from './workspace.js';
 import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js';
+import { createLibrary } from './library.js';
+import { createInspector } from './inspector.js';
 import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js';
 import {
   aspect,
@@ -52,6 +54,7 @@ let canvases = [],
 let past = [],
   future = [];
 const histories = new Map();
+let prefs = {open:[],home:false,dark:false};
 const board = new Board($('#drawing'), scene, {
   change: commit,
   saveDraft: persist,
@@ -72,6 +75,7 @@ const board = new Board($('#drawing'), scene, {
   focusChanged,
   viewChanged,
 });
+const inspectSelection = createInspector($('#inspector'),board,commit);
 const layers = new Map();
 function createLayer(id) {
   const fragment = $('#frameTemplate').content.cloneNode(true);
@@ -139,6 +143,7 @@ function setButtons(ui){
   ui.generate.disabled=busy||!loaded||importing>0;
 }
 function controls(layout) {
+  inspectSelection();
   const ids = new Set(layout.map((e) => e.frame.frameId));
   for (const [id, ui] of layers)
     if (!ids.has(id)) {
@@ -349,7 +354,7 @@ function rememberView() {
 function persist(changed = true, id = current?.id) {
   if (!loaded) return;
   if (!board.drag) rememberView();
-  disk.save({ version: 2, canvases, current: current.id, pending }, changed ? id : null);
+  disk.save({ version: 2, canvases, current: current.id, pending, ui:prefs }, changed ? id : null);
 }
 let viewTimer;
 function viewChanged() {
@@ -390,6 +395,7 @@ function openCanvas(canvas) {
   board.selected = null;
   board.last = null;
   current = canvas;
+  if (!prefs.home && !prefs.open.includes(canvas.id)) prefs.open.push(canvas.id);
   scene = board.scene = current.scene;
   if (!histories.has(current.id)) histories.set(current.id, { past: [], future: [] });
   ({ past, future } = histories.get(current.id));
@@ -419,10 +425,11 @@ function history(from, to) {
   persist();
 }
 function switchCanvas(canvas, adding = false) {
-  if (!loaded || board.drag || canvas === current) return;
+  if (!loaded || board.drag || !canvas || (canvas === current && !prefs.home)) return;
   if (importing || movingRender) return message('Finishing the image update. Try again in a moment.');
   rememberView();
   if (adding) canvases.push(canvas);
+  prefs.home=false;
   openCanvas(canvas);
   persist(adding);
 }
@@ -440,55 +447,105 @@ picker.onchange = () => {
 function fitTabs() {
   const overflow = $('#allCanvases');
   const width = tabs.clientWidth + (overflow.hidden ? 0 : overflow.offsetWidth + 3);
-  overflow.hidden = tabs.scrollWidth <= width || canvases.length <= 1;
+  overflow.hidden = tabs.scrollWidth <= width || !prefs.open.length;
   const active = tabs.querySelector('input,[aria-selected=true]');
   active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 new ResizeObserver(fitTabs).observe($('.canvases'));
 
-function updateTabs() {
-  document.title = current.name + ' · OpenDraw';
-  // Keep the same buttons across selection changes so double-clicking
-  // an inactive tab can select and rename it in one gesture.
-  for (const [index, canvas] of canvases.entries()) {
-    const previous = tabs.children[index];
-    const tab = previous?.matches('button') ? previous : document.createElement('button');
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', canvas === current);
-    tab.tabIndex = canvas === current ? 0 : -1;
-    if (tab.dataset.canvas === canvas.id && tab.textContent === canvas.name) continue;
-    if (!previous) tabs.append(tab);
-    else if (previous !== tab) previous.replaceWith(tab);
-    tab.replaceChildren();
-    tab.dataset.canvas = canvas.id;
-    tab.title = canvas.name + ' · Double-click to rename';
-    tab.append(document.createElement('span'));
-    tab.firstChild.textContent = canvas.name;
-    tab.onclick = () => switchCanvas(canvas);
-    tab.ondblclick = () => renameCanvas(canvas);
-    tab.onkeydown = (e) => {
-      if (e.key === 'Enter' || e.key === 'F2') {
-        e.preventDefault();
-        renameCanvas(canvas);
-        return;
-      }
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const next =
-        e.key === 'Home'
-          ? 0
-          : e.key === 'End'
-            ? canvases.length - 1
-            : (canvases.indexOf(canvas) + (e.key === 'ArrowLeft' ? -1 : 1) + canvases.length) %
-              canvases.length;
-      switchCanvas(canvases[next]);
-      tabs.querySelector('[aria-selected=true]').focus();
-    };
+const home = $('#canvasHome'), homeTab = $('#homeTab'), theme = $('#theme');
+const showFiles = createLibrary(home, switchCanvas, () => $('#new').click());
+function applyTheme() {
+  document.documentElement.classList.toggle('dark',prefs.dark);
+  theme.setAttribute('aria-checked',String(prefs.dark));
+  theme.title=prefs.dark ? 'Switch to light mode' : 'Switch to dark mode';
+}
+theme.onclick=()=>{
+  if (!loaded || board.drag) return;
+  prefs.dark=!prefs.dark;
+  applyTheme();
+  persist(false);
+};
+function openHome(){
+  if (!loaded || board.drag || importing || movingRender || prefs.home) return;
+  close();
+  rememberView();
+  board.space=false;
+  prefs.home=true;
+  updateTabs();
+  persist(false);
+}
+homeTab.onclick=openHome;
+function closeTab(canvas) {
+  if (board.drag || importing || movingRender) return;
+  const i=prefs.open.indexOf(canvas.id);
+  if(i<0)return;
+  prefs.open.splice(i,1);
+  if(!prefs.home && canvas===current) {
+    if(!prefs.open.length)return openHome();
+    const next=prefs.open[Math.min(prefs.open.length-1,i)];
+    return switchCanvas(canvases.find(c=>c.id===next));
   }
-  picker.replaceChildren(...canvases.map((c) => new Option(c.name, c.id, false, c === current)));
+  updateTabs();
+  persist(false);
+}
+function updateTabs() {
+  document.title=(prefs.home?'Home':current.name)+' · OpenDraw';
+  applyTheme();
+  const entering=home.hidden && prefs.home;
+  document.body.classList.toggle('atHome',prefs.home);
+  home.hidden=!prefs.home;
+  homeTab.setAttribute('aria-selected',String(prefs.home));
+  homeTab.tabIndex=prefs.home ? 0 : -1;
+  if (prefs.home) showFiles(canvases,prefs.open,entering);
+  else $('#canvasGrid').replaceChildren();
+  const open=prefs.open.map(id=>canvases.find(c=>c.id===id)).filter(Boolean);
+  while(tabs.children.length>open.length) tabs.lastElementChild.remove();
+  for (const [index,canvas] of open.entries()) {
+    let slot=tabs.children[index];
+    if(!slot) {
+      slot=document.createElement('div');
+      slot.className='canvasTab';
+      tabs.append(slot);
+    }
+    let tab=slot.querySelector('[role=tab]');
+    if(!tab || tab.dataset.canvas!==canvas.id){
+      slot.innerHTML='<button role="tab"><span></span></button><button class="closeTab">'+icon('close')+'</button>';
+      tab=slot.firstElementChild;
+      tab.dataset.canvas=canvas.id;
+      tab.onclick=()=>switchCanvas(canvas);
+      tab.ondblclick=()=>renameCanvas(canvas);
+      tab.onkeydown=e=>{
+        if(e.key==='F2'||e.key==='Enter'&&canvas===current&&!prefs.home) {
+          e.preventDefault();
+          renameCanvas(canvas);
+        }
+      };
+      slot.lastElementChild.onclick=()=>closeTab(canvas);
+    }
+    const active=!prefs.home && canvas===current;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active ? 0 : -1;
+    tab.title=canvas.name+' · Double-click to rename';
+    tab.firstChild.textContent=canvas.name;
+    const dismiss=slot.lastElementChild;
+    dismiss.title='Close tab · Your canvas stays in Home';
+    dismiss.setAttribute('aria-label','Close '+canvas.name);
+    dismiss.tabIndex=active?0:-1;
+  }
+  picker.replaceChildren(...canvases.map(c=>new Option(c.name,c.id,false,c===current && !prefs.home)));
+  if(prefs.home)picker.selectedIndex=-1;
   fitTabs();
 }
+$('.canvases').addEventListener('keydown',e=>{
+  if (!e.target.matches('[role=tab]') || !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+  e.preventDefault();
+  const list=[homeTab,...tabs.querySelectorAll('[role=tab]')];
+  const next=e.key==='Home'?0:e.key==='End'?list.length-1:
+    (list.indexOf(e.target)+(e.key==='ArrowLeft'?-1:1)+list.length)%list.length;
+  list[next].click();
+  list[next].focus();
+});
 function renameCanvas(canvas) {
   if (canvas !== current || tabs.querySelector('input')) return;
   const field = document.createElement('input');
@@ -496,6 +553,7 @@ function renameCanvas(canvas) {
   field.value = canvas.name;
   field.setAttribute('aria-label', 'Canvas name');
   const tab = tabs.querySelector('[aria-selected=true]');
+  if (!tab) return;
   field.onblur = () => {
     const name = field.value.trim();
     if (name && name !== canvas.name) {
@@ -762,6 +820,7 @@ function rememberCopy(nodes) {
   pasteCount = 0;
 }
 window.addEventListener('copy', (e) => {
+  if (prefs.home) return;
   const nodes = board.selection;
   if (!nodes.length || editing(e.target) || board.drag) return;
   rememberCopy(nodes);
@@ -1187,6 +1246,7 @@ $('#files').onchange = (e) => {
   e.target.value = '';
 };
 window.addEventListener('paste', (e) => {
+  if (prefs.home) return;
   if (!loaded) return;
   if (account.visible()) return;
   if (e.clipboardData.files.length) {
@@ -1207,6 +1267,7 @@ window.addEventListener('paste', (e) => {
 window.addEventListener('dragover', (e) => {
   if (account.visible() || !e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
+  if (prefs.home) return;
   e.dataTransfer.dropEffect = 'copy';
   const editing = modDrop(e).existing;
   $('#dropLabel').textContent = editing
@@ -1224,6 +1285,7 @@ window.addEventListener('drop', (e) => {
   $('#drop').hidden = true;
   if (!loaded) return;
   if(account.visible()) return;
+  if (prefs.home) return;
   const drop = modDrop(e);
   importPhotos(e.dataTransfer.files, drop, drop.existing);
 });
@@ -1244,6 +1306,8 @@ document.addEventListener(
   true
 );
 document.addEventListener('keydown', (e) => {
+  if (prefs.home || e.defaultPrevented) return;
+  if (e.target.closest('.canvases') && (editing(e.target) || ['Enter',' ','F2'].includes(e.key))) return;
   if (document.querySelector('dialog[open]') || !loaded || account.visible()) return;
   if (e.key === 'Escape') {
     if (modStart) {
@@ -1421,6 +1485,7 @@ async function startDemo(){
     message('Could not open the previous demo. Changes in this tab are temporary.',6800);
     disk.save=()=>saveStatus('error');
   }
+  if(workspace?.ui)prefs=workspace.ui;
   if(workspace)canvases=workspace.canvases;
   else canvases=[createCanvas('Red Sail',example())];
   loaded=true;busy=false;

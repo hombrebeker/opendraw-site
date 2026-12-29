@@ -17,6 +17,19 @@ export const palette = ['#7751ec', '#057fb5', '#ef5835', '#0b9e81', '#cc388e', '
 export const imageName = /^\d{13}\.(png|jpg|webp)$/;
 export const photoName = /^[a-f0-9-]{36}\.jpg$/;
 export const isLight = (item) => item?.tag?.toLowerCase() === 'light';
+// The SVG, image export and inspector all use frame pixels and percentages.
+// Old canvases keep their defaults until a user changes an individual field.
+export const paintLimits = {opacity:100,  fillOpacity:100,
+  strokeWidth:512, strokeOpacity:100, radius:8192};
+export function appearance(o) {
+  const point = o.type === 'point';
+  const color = isLight(o) ? o.color : '#4182ff';
+  return {
+    stroke:point ? '#ffffff' : color, strokeWidth:point ? 3 : 3.5, strokeOpacity:100,
+    fill:color,  fillOpacity:point ? 100 : o.type === 'pen' && !o.closed ? 0 : 7,
+    opacity:100, radius:0, ...o.paint
+  };
+}
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 export const aspect = (ratio) => ratio.split(':').reduce((a, b) => Number(a) / Number(b));
 
@@ -222,6 +235,19 @@ export function validateScene(raw, draft = false) {
   check(raw.base === null || (typeof raw.base === 'string' && imageName.test(raw.base)));
   check(Array.isArray(raw.items) && raw.items.length <= 100, 'Use up to 100 marks in a frame.');
   check(Array.isArray(raw.photos) && raw.photos.length <= 32, 'Use up to 32 Mods per canvas.');
+  const readPaint = (o) => {
+    if (o.paint === undefined) return {};
+    check(o.paint && typeof o.paint === 'object' && !Array.isArray(o.paint));
+    const paint = {};
+    for (const key of ['stroke','fill']) {
+      if (o.paint[key] === undefined) continue;
+      check(typeof o.paint[key] === 'string' && /^#[a-f0-9]{6}$/i.test(o.paint[key]));
+      paint[key] = o.paint[key];
+    }
+    for (const [key,max] of Object.entries(paintLimits))
+      if (o.paint[key] !== undefined) paint[key] = n(o.paint[key],0,max);
+    return Object.keys(paint).length ? {paint} : {};
+  };
   const membership = (o) => {
     // A detached guide may overlap the paper and still be linked as a reference.
     const placement = o.ownerFrame === null ? { ownerFrame: null } : {};
@@ -244,6 +270,7 @@ export function validateScene(raw, draft = false) {
     const item = {
       id: id(o.id),
       ...membership(o),
+      ...readPaint(o),
       type: o.type,
       rotation: o.type === 'point' ? 0 : n(o.rotation ?? 0, -180, 180),
       ...readTag(o),
@@ -288,6 +315,7 @@ export function validateScene(raw, draft = false) {
     return {
       id: id(p.id),
       ...membership(p),
+      ...readPaint(p),
       ...(p.type === 'mod' ? { type: 'mod' } : {}),
       ...(p.type === 'mod' && p.autoRole === true ? { autoRole: true } : {}),
       ...(!draft && p.target && p.referenceOnly === true ? { referenceOnly: true } : {}),

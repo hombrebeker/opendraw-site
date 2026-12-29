@@ -1,5 +1,6 @@
 import {
   aspect,
+  appearance,
   clamp,
   groupMembers,
   isLight,
@@ -109,10 +110,12 @@ export async function layoutPNG(scene) {
   c.fillStyle = '#fafafa';
   c.fillRect(0, 0, W, H);
   const frame = { x: 0, y: 0, w: W, h: H };
+  const scale = W / scene.width;
   function beginNode(o) {
     const b = pixelBox(o, frame);
     const { x, y } = center(b);
     c.save();
+    c.globalAlpha = appearance(o).opacity / 100;
     c.translate(x, y);
     c.rotate(radians(o.rotation));
     c.translate(-x, -y);
@@ -123,6 +126,11 @@ export async function layoutPNG(scene) {
     img.src = photoUrl(p.file);
     await img.decode();
     const b = beginNode(p);
+    if (p.paint?.radius) {
+      c.beginPath();
+      c.roundRect(b.x,b.y,b.w,b.h,p.paint.radius * scale);
+      c.clip();
+    }
     c.drawImage(img, b.x, b.y, b.w, b.h);
     c.restore();
   }
@@ -130,22 +138,29 @@ export async function layoutPNG(scene) {
     if (!visible(o)) return;
     const b = beginNode(o);
     const { x, y } = center(b);
-    c.lineWidth = 4;
-    c.strokeStyle = isLight(o) ? '#b77100' : '#30568c';
-    c.fillStyle = isLight(o) ? o.color + 'aa' : '#90b1e080';
-    c.beginPath();
-    if (o.type === 'ellipse') c.ellipse(x, y, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
-    if (o.type === 'box') c.rect(b.x, b.y, b.w, b.h);
-    if (o.type === 'pencil') pencilPoints(o, b).forEach(([u, v], i) => (i ? c.lineTo(u, v) : c.moveTo(u, v)));
-    if (o.type === 'point' && !isLight(o)) c.arc(x, y, 13, 0, Math.PI * 2);
-    if (o.type === 'pen') {
-      const path = new Path2D(pathData(o, b));
-      if (o.closed) c.fill(path, 'evenodd');
-      c.stroke(path);
-    } else {
-      if (o.type !== 'pencil') c.fill();
-      c.stroke();
+    const style = appearance(o);
+    const shape = o.type === 'pen' ? new Path2D(pathData(o, b)) : new Path2D();
+    if (o.type === 'ellipse') shape.ellipse(x, y, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+    if (o.type === 'box') shape.roundRect(b.x,b.y,b.w,b.h,style.radius*scale);
+    if (o.type === 'pencil')
+      pencilPoints(o,b).forEach(([u,v], index)=>index ? shape.lineTo(u,v) : shape.moveTo(u,v));
+    if (o.type === 'point' && !isLight(o)) shape.arc(x,y,13*scale,0,Math.PI*2);
+    c.lineJoin = c.lineCap = 'round';
+    c.save();
+    c.globalAlpha *= style.fillOpacity / 100;
+    c.fillStyle = style.fill;
+    c.fill(shape, o.type === 'pen' ? 'evenodd' : 'nonzero');
+    c.restore();
+    c.save();
+    c.globalAlpha *= style.strokeOpacity / 100;
+    c.strokeStyle = style.stroke;
+    if (style.strokeWidth) {
+      c.lineWidth = style.strokeWidth * scale;
+      c.stroke(shape);
     }
+    c.restore();
+    c.strokeStyle = '#b77100';
+    c.lineWidth = 4;
     if (isLight(o)) {
       const radius = o.type === 'point' ? Math.max(2, b.w / 2) : 14;
       c.beginPath();
@@ -268,7 +283,8 @@ function artwork(content, owner, transform = '', controls = '') {
   return `<g clip-path="url(#${clipId(owner)})">${layer(content)}</g>${layer(controls)}`;
 }
 
-function cardMarkup(p, image, index, side, selected, hot, owner) {
+function cardMarkup(p, image, index, side, selected, hot, owner, scale) {
+  const radius = p.paint?.radius == null ? 14 : p.paint.radius*scale;
   const b = { ...image, h: image.h + 30 };
   const ink = palette[p.ink];
   const x = b.x + (side === 1 ? b.w : 0),
@@ -293,10 +309,10 @@ function cardMarkup(p, image, index, side, selected, hot, owner) {
           : p.file && p.target && b.w > 142
             ? 'Mod · ' + p.role
             : 'Mod ' + (index + 1);
-  const photo = `<defs><clipPath id="crop-${p.id}"><rect ${box(b)} rx="14"/></clipPath></defs>
-    <rect class="cardShadow" ${box(b)} rx="14" stroke="${border}" stroke-width="${selected || hot ? 3 : 1}" fill="white"/>
+  const photo = `<g opacity="${appearance(p).opacity/100}"><defs><clipPath id="crop-${p.id}"><rect ${box(b)} rx="${radius}"/></clipPath></defs>
+    <rect class="cardShadow" ${box(b)} rx="${radius}" stroke="${border}" stroke-width="${selected || hot ? 3 : 1}" fill="white"/>
     <g clip-path="url(#crop-${p.id})">${preview}</g>
-    <rect ${box(b)} rx="14" fill="transparent"/>`;
+    <rect ${box(b)} rx="${radius}" fill="transparent"/></g>`;
   const controls = `<g class="action" data-edit="${p.id}" color="${ink}" ${Math.abs(p.rotation) > 90 ? `transform="rotate(180 ${center(b).x} ${b.y + b.h - 15})"` : ''}>
       <rect x="${b.x}" y="${b.y + b.h - 31}" width="${b.w}" height="31" fill="${selected && owner ? 'white' : 'transparent'}" rx="8"/>
       ${b.w > 47 ? svgIcon(p.target ? 'link' : 'mod', b.x + 9, b.y + b.h - 22, 14) : ''}
@@ -316,24 +332,24 @@ function cardMarkup(p, image, index, side, selected, hot, owner) {
   return `<g data-node="${p.id}" class="card node" aria-label="Mod ${index + 1}">${body}</g>`;
 }
 
-function itemMarkup(o, b, sel, hot, editing, owner) {
+export function itemMarkup(o, b, sel, hot, editing, owner, scale=1, preview=false) {
   const { x, y } = center(b);
+  const a = appearance(o);
   const color = hot || (isLight(o) ? o.color : blue);
   const hi = sel || hot;
-  const stroke = `stroke="${color}" stroke-width="${hi ? 2.2 : 1.7}" fill="${color}" fill-opacity="${hi ? 0.14 : 0.07}"`;
-  let shape = '',
-    controls = '';
-  if (o.type === 'box') shape = `<rect ${box(b)} ${stroke} />`;
+  const attrs = `stroke="${hot || a.stroke}" stroke-width="${a.strokeWidth*scale}" stroke-opacity="${a.strokeOpacity/100}" stroke-linecap="round" stroke-linejoin="round" fill="${a.fill}" fill-opacity="${a.fillOpacity/100}"`;
+  let shape = '', controls = '';
+  if (o.type === 'box') shape = `<rect ${box(b)} rx="${a.radius*scale}" ${attrs}/>`;
   if (o.type === 'ellipse')
-    shape = `<ellipse cx="${x}" cy="${y}" rx="${b.w / 2}" ry="${b.h / 2}" ${stroke}/>`;
-  if (o.type === 'pencil') shape = `<polyline points="${pencilPoints(o, b).join(' ')}" ${stroke}/>`;
-  if (o.type === 'pen') {
-    const d = pathData(o, b);
-    shape = `<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/>
-    <path d="${d}" fill-rule="evenodd" ${o.closed ? stroke : `stroke="${color}" stroke-width="${hi ? 2.2 : 1.7}" fill="none"`}/>`;
+    shape = `<ellipse cx="${x}" cy="${y}" rx="${b.w / 2}" ry="${b.h / 2}" ${attrs}/>`;
+  if (o.type === 'pencil' || o.type === 'pen') {
+    const path = o.type === 'pen' ? `path d="${pathData(o,b)}" fill-rule="evenodd"`
+      : `polyline points="${pencilPoints(o,b).join(' ')}"`;
+    shape = `<${path} stroke="transparent" stroke-width="14" fill="none"/>
+      <${path} ${attrs} ${a.fillOpacity ? '' : 'pointer-events="stroke"'}/>`;
   }
   if (o.type === 'point' && !isLight(o))
-    shape = `<circle cx="${x}" cy="${y}" r="7" fill="${color}" stroke="white" stroke-width="2"/>`;
+    shape = `<circle cx="${x}" cy="${y}" r="${Math.max(3,13*scale)}" ${attrs}/>`;
   if (isLight(o)) {
     const point = o.type === 'point';
     const radius = point ? b.w / 2 : Math.min(b.w, b.h) / 2;
@@ -352,6 +368,8 @@ function itemMarkup(o, b, sel, hot, editing, owner) {
         `<rect ${box(gripBox)} stroke="${blue}" stroke-width="1" fill="none"/>` + corners(o, gripBox, blue);
     }
   }
+  shape = `<g opacity="${a.opacity/100}">${shape}</g>`;
+  if (preview) return artwork(shape,owner,turn(o,b));
   if (editing)
     controls += projectedContours(o, b)
       .map((points, i) => penControls(points, false, i))
@@ -1048,7 +1066,7 @@ export class Board {
           );
       }
       if (isMod(p))
-        cards.push(cardMarkup(p, b, i, side, this.selected === p.id, highlighted(p), owners.get(p)));
+        cards.push(cardMarkup(p, b, i, side, this.selected === p.id, highlighted(p), owners.get(p), f.w/s.width));
       else if (p.id === this.selected && !this.editPath && (p.tag || p.target))
         cards.push(`<g data-node="${p.id}" class="port" data-port="${p.id}" role="button" aria-label="Connect shape">
           <circle cx="${from.x}" cy="${from.y}" r="11" fill="transparent"/><circle cx="${from.x}" cy="${from.y}" r="6" fill="${color}" stroke="#fff" stroke-width="2"/></g>`);
@@ -1063,7 +1081,8 @@ export class Board {
         this.selected === o.id,
         highlighted(o),
         this.editPath === o.id,
-        owners.get(o)
+        owners.get(o),
+        f.w/s.width
       )
     );
     const obstacles = [
@@ -1092,7 +1111,7 @@ export class Board {
       .map((o) => labelMarkup(o, bounds(o), svg, obstacles));
     if (active?.type === 'draw') {
       const o = strokeToItem(this.tool, active.pts, f);
-      shapes.push(itemMarkup({ ...o, id: 'sketch' }, pixelBox(o, f), false, null, false, objectFrame(s, o)));
+      shapes.push(itemMarkup({ ...o, id: 'sketch' }, pixelBox(o, f), false, null, false, objectFrame(s, o), f.w/s.width));
     }
     svg.innerHTML = [
       mask,

@@ -264,5 +264,13 @@ export function readWorkspace(data) {
     check(validId(canvasId) && validId(frameId) && (!previous || imageName.test(previous)));
     pending = { canvasId, frameId, previous };
   }
-  return { version: 2, canvases, current: data.current, pending };
+  const workspace = { version: 2, canvases, current: data.current, pending };
+  // Invalid or stale view preferences should never prevent restoring artwork.
+  if (data.ui && Array.isArray(data.ui.open)) {
+    const open = [...new Set(data.ui.open.filter(id=>ids.has(id)))];
+    const home = data.ui.home === true;
+    if (!home && !open.includes(data.current)) open.push(data.current);
+    workspace.ui = {open,home,dark:data.ui.dark===true};
+  }
+  return workspace;
 }

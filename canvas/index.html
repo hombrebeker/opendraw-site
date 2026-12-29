@@ -59,10 +59,8 @@
       </symbol>
       <symbol id="ellipse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" /></symbol>
       <symbol id="light" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="4.6" />
-        <path
-          d="M12 1v2.5M12 20.5V23M1 12h2.5M20.5 12H23M4.2 4.2 6 6m12 12 1.8 1.8M4.2 19.8 6 18M18 6l1.8-1.8"
-        />
+        <path d="M8.8 16c0-2.6-3.7-3.8-3.7-7.5a6.9 6.9 0 0 1 13.8 0c0 3.7-3.7 4.9-3.7 7.5Z" />
+        <path d="m10 9 2 2 2-2m-2 2v5m-3 3h6m-4.5 2.8h3" />
       </symbol>
       <symbol id="comment" viewBox="0 0 24 24">
         <path d="M21 11.4a9 9 0 0 1-9 9 9.5 9.5 0 0 1-4.2-1L3 21l1.4-4.9a9 9 0 1 1 16.6-4.7Z" />
@@ -132,9 +130,17 @@
             Opening…
           </button>
         </div>
+        <button class="glass" id="theme" role="switch" aria-label="Dark mode" aria-checked="false" title="Switch to dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1.8v2.7m0 15v2.7M1.8 12h2.7m15 0h2.7M4.8 4.8l1.9 1.9m10.6 10.6 1.9 1.9m0-14.4-1.9 1.9M6.7 17.3l-1.9 1.9"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A9.2 9.2 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg>
+        </button>
       </div>
-      <div class="canvases glass">
-        <div id="tabs" role="tablist" aria-label="Canvases"></div>
+      <div class="canvases glass" role="tablist" aria-label="Canvases">
+        <button id="homeTab" role="tab" aria-controls="canvasHome" title="Home" aria-label="Home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v9q0 2-2 2h-4.5v-7h-5v7H5q-2 0-2-2Z"/></svg>
+          <span>Home</span>
+        </button>
+        <div id="tabs"></div>
         <label id="allCanvases" title="All canvases" hidden>
           <svg aria-hidden="true"><use href="#chevron" /></svg>
           <select aria-label="All canvases"></select>
@@ -286,6 +292,7 @@
         <button id="finishPen" title="Finish path (Enter)">Done</button>
       </div>
       <div id="hint" role="status" hidden></div>
+      <aside id="inspector" class="glass" aria-label="Object properties" hidden></aside>
       <section id="panel" role="dialog" hidden></section>
       <section id="historyPanel" role="dialog" aria-label="Version history" hidden></section>
       <div id="modGhost" class="glass" hidden>
@@ -296,6 +303,16 @@
           ><svg><use href="#photo" /></svg><span id="dropLabel">Drop images to create Mods</span></span
         >
       </div>
+      <section id="canvasHome" hidden role="tabpanel" aria-labelledby="homeTab">
+        <div class="libraryHead">
+          <h1>Canvases</h1>
+          <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m15.5 15.5 5 5"/></svg>
+            <input type="search" id="canvasSearch" placeholder="Search" aria-label="Search canvases">
+          </label>
+        </div>
+        <div id="canvasGrid"></div>
+        <p id="noResults" hidden>No matching canvases</p>
+      </section>
       <div id="toast" role="alert" hidden></div>
     </main>
 <dialog id="sample" class="demoDialog" aria-label="Example render">
