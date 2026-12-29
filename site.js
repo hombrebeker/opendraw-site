@@ -12,6 +12,8 @@ const descriptions={
 let selected=steps[0], playRequest=0;
 function stopStep(){
   playRequest++;
+  video.onloadedmetadata=null;
+  video.onseeked=null;
   video.pause();
   video.style.opacity='0';
 }
@@ -21,21 +23,28 @@ function playStep(){
   const {start,stop}=selected.dataset;
   const play=()=>{
     if(request!==playRequest)return;
-    video.onseeked=()=>{
+    video.onloadedmetadata=null;
+    video.currentTime=Number(start);
+    video.play().then(()=>{
       if(request!==playRequest)return;
       video.style.opacity='1';
-      video.play().catch(stopStep);
       function tick(){
         if(request!==playRequest||video.paused)return;
         if(video.currentTime>=Number(stop)){video.pause();return}
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
-    };
-    video.currentTime=Number(start);
+    }).catch(()=>{if(request===playRequest)stopStep()});
   };
-  if(!video.hasAttribute('src'))video.src='/opendraw.mp4';
-  if(video.readyState>=1)play();else video.onloadedmetadata=play;
+  if(video.readyState>=1) return play();
+  // A visitor has asked to play a step. With preload="none" the browser
+  // can wait for play() indefinitely before it will deliver loadedmetadata.
+  video.onloadedmetadata=play;
+  if(!video.hasAttribute('src')){
+    video.preload='auto';
+    video.src='/opendraw.mp4';
+    video.load();
+  }
 }
 video.onerror=()=>{stopStep();$('#replay').hidden=true};
 steps.forEach((button,i)=>{
