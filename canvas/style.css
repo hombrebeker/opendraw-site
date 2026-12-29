@@ -2061,7 +2061,7 @@ body:has(.demoDialog[open]) #drawing {pointer-events:none}
 #saveFile{display:inline-flex;background:#18191c;color:white;margin-top:16px;padding:12px 22px}
 #guide {width:min(510px,92vw);}
 #freshSample {position:static;border-radius:30px;background:#1b1c20;color:white;padding:12px 18px;margin:22px 0 8px;}
-#guide a {display:inline-block;padding:12px 12px 6px 0; text-decoration:underline;}
+#guide a {padding:12px; text-decoration:underline;}
 @media(max-width:900px){#see span{display:none}#see {width:36px;height:36px;padding:8px}}
 @media(max-width:600px){.demoDialog section{padding:24px 19px}}
 

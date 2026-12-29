@@ -1,4 +1,4 @@
-import {installGallery} from './gallery.js?v=5ea7d44baf24';
+import {installGallery} from './gallery.js?v=259f4715d82f';
 const $=q=>document.querySelector(q);
 const welcome=$('#welcome'), cinema=$('#cinema'), film=$('#film'), video=$('#chapter'),still=$('#still');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
