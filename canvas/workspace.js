@@ -6,9 +6,9 @@ import {
   reframe,
   stationaryNodes,
   validateScene,
-} from '../scene.js?v=9412975d5865';
-import { frameBox, objectFrame, isMod } from '../geometry.js?v=9412975d5865';
-import { cloneNodes, pruneGroups } from './selection.js?v=9412975d5865';
+} from '../scene.js?v=a41c0188cf8d';
+import { frameBox, objectFrame, isMod } from '../geometry.js?v=a41c0188cf8d';
+import { cloneNodes, pruneGroups } from './selection.js?v=a41c0188cf8d';
 
 export { frameBox };
 
@@ -253,11 +253,26 @@ function readCanvas(canvas) {
 }
 
 // Both the local server and editor read the same versioned, validated format.
+// Deleting a file in Home also closes its tab. Keep a valid editor target
+// behind Home without opening closed files or creating an unwanted blank one.
+export function removeCanvas(workspace, id) {
+  if (workspace.pending?.canvasId === id) return null;
+  const canvases = workspace.canvases.filter(c => c.id !== id);
+  if (canvases.length === workspace.canvases.length) return null;
+  const open = (workspace.ui?.open || []).filter(tab => tab !== id);
+  const current = workspace.current === id
+    ? open.at(-1) ?? canvases.at(-1)?.id ?? null
+    : workspace.current;
+  return {...workspace, canvases, current, ui: {...workspace.ui, home:true, open}};
+}
+
 export function readWorkspace(data) {
   check(data?.version === 2 && Array.isArray(data.canvases));
   const canvases = data.canvases.map(readCanvas);
   const ids = new Set(canvases.map((c) => c.id));
-  check(ids.has(data.current) && ids.size === canvases.length);
+  const empty = !canvases.length && data.current === null && !data.pending &&
+    data.ui?.home === true && Array.isArray(data.ui.open) && !data.ui.open.length;
+  check(empty || (ids.has(data.current) && ids.size === canvases.length));
   let pending = null;
   if (data.pending) {
     const { canvasId, frameId, previous } = data.pending;
@@ -271,6 +286,7 @@ export function readWorkspace(data) {
     const home = data.ui.home === true;
     if (!home && !open.includes(data.current)) open.push(data.current);
     workspace.ui = {open,home,dark:data.ui.dark===true};
+    if (validId(data.ui.dismissedDraft)) workspace.ui.dismissedDraft = data.ui.dismissedDraft;
   }
   return workspace;
 }

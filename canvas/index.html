@@ -7,9 +7,9 @@
     <title>OpenDraw</title>
     <link rel="icon" href="/opendraw-icon.png" />
     <link rel="preload" href="/vendor/Manrope.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=9412975d5865" />
+    <link rel="stylesheet" href="./style.css?v=a41c0188cf8d" />
 
-    <script type="module" src="./app.js?v=9412975d5865"></script>
+    <script type="module" src="./app.js?v=a41c0188cf8d"></script>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -292,6 +292,16 @@
         </div>
         <div id="canvasGrid"></div>
         <p id="noResults" hidden>No matching canvases</p>
+        <dialog id="deleteCanvasDialog" class="glass" aria-labelledby="deleteCanvasTitle" aria-describedby="deleteCanvasNote">
+          <form method="dialog">
+            <h2 id="deleteCanvasTitle">Delete “<bdi></bdi>”?</h2>
+            <p id="deleteCanvasNote">This will delete the canvas and all its frames. You can’t undo this.</p>
+            <div>
+              <button value="cancel" autofocus>Cancel</button>
+              <button value="delete">Delete</button>
+            </div>
+          </form>
+        </dialog>
       </section>
       <div id="toast" role="alert" hidden></div>
     </main>
@@ -305,8 +315,8 @@
 <dialog id="guide" class="demoDialog" aria-label="Using the canvas">
   <article><section>
     <h2>Try the canvas</h2>
-    <p>Drag the boat or move the light. Select a drawing to edit its tag. Drag the dot on Monet’s painting to connect it. Drag the arrowhead to a new target, or drop it on empty canvas outside a frame to disconnect.</p>
-    <p>Use the pencil to draw, then switch to the pointer and select your shape. Tap the plus to describe it. Drop a photo to create a Mod.</p>
+    <p>Drag an object or a light to move it. Use the pencil to sketch a shape, then select it and tap + to add a tag and description.</p>
+    <p>Drop a photo to create a Mod. Drag its dot to an object or frame. Drag the arrowhead to a new target, or drop it on empty canvas outside a frame to disconnect.</p>
     <p>Export a sketch as a PNG, or add a blank canvas with the plus at the top. Changes and imported images stay in this browser.</p>
     <p>This demo is for drawing. The Mac app adds image generation.</p>
     <button id="freshSample">Open a fresh example</button>

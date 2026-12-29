@@ -1445,7 +1445,7 @@ dialog img {
   height: 100%;
   object-fit: contain;
 }
-dialog button {
+#imagePreview button, .demoDialog button {
   position: absolute;
   top: 15px;
   right: 15px;
@@ -1915,11 +1915,44 @@ dialog button {
   background:linear-gradient(154deg,#f5f5f6,#e8e9eb);box-shadow:var(--rim);
   transition:transform .25s ease,box-shadow .24s ease;color:var(--sub)
 }
-.fileTile:hover .thumbnail {transform:translateY(-3px);box-shadow:var(--rim),0 7px 19px #14203110}
+.canvasFile:hover .thumbnail,.fileTile:hover .thumbnail {transform:translateY(-3px);box-shadow:var(--rim),0 7px 19px #14203110}
 .fileTile:active .thumbnail {transform:scale(.984)}
 .fileTile .thumbnail > svg {width:79%;height:79%;filter:drop-shadow(0 3px 8px #00000010);stroke:none;pointer-events:none}
 .fileTile strong {font-size:15px;font-weight:610;letter-spacing:-.022em;margin:15px 5px 0;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis}
 .fileTile small {color:var(--sub);margin:4px 5px 0;font-weight:470;font-size:12px}
+.canvasFile {position:relative;min-width:0}
+.canvasFile .deleteCanvas {
+  position:absolute;right:11px;top:9px;width:34px;height:34px;padding:0;
+  opacity:0;pointer-events:none;transform:translateY(3px);
+  background-color:#ffffffbe;color:var(--ink);box-shadow:var(--rim),0 2px 7px #12182014;
+  transition:opacity .15s,transform .2s,background-color .15s,color .15s;
+}
+.canvasFile .deleteCanvas svg {width:17px;height:17px;stroke-width:1.8}
+.canvasFile:hover .deleteCanvas,.canvasFile:has(:focus-visible) .deleteCanvas {opacity:1;pointer-events:auto;transform:none}
+@media(hover:none),(any-pointer:coarse) {
+  .canvasFile .deleteCanvas {opacity:1;pointer-events:auto;transform:none;width:40px;height:40px;top:8px;right:8px}
+}
+.canvasFile .deleteCanvas:is(:hover,:focus-visible) {color:#c33032;background:#fff4f3}
+.canvasFile .deleteCanvas:active {transform:scale(.93)}
+#deleteCanvasDialog {
+  margin:auto;width:min(384px,calc(100vw - 32px));height:fit-content;max-height:calc(100dvh - 32px);
+  color:var(--ink);background:var(--glass),#ffffffde;border-radius:26px;
+  box-shadow:var(--rim),0 18px 65px #16182020;
+}
+#deleteCanvasDialog::backdrop {
+  background:#10162338;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)
+}
+#deleteCanvasDialog form {padding:26px}
+#deleteCanvasDialog h2 {font-size:22px;font-weight:640;letter-spacing:-.04em;line-height:1.32;overflow-wrap:anywhere;margin:0}
+#deleteCanvasDialog p {color:var(--sub);line-height:1.55;margin:10px 0 24px}
+#deleteCanvasDialog form div {display:flex;justify-content:flex-end;gap:9px}
+#deleteCanvasDialog button {height:39px;min-width:88px;padding:0 19px;font-weight:610;font-size:14px;background:var(--line)}
+#deleteCanvasDialog button:hover {background:#888a9333}
+#deleteCanvasDialog button[value=delete] {background:#cf3439;color:white}
+#deleteCanvasDialog button[value=delete]:hover {background:#b9252b}
+.dark .canvasFile .deleteCanvas:is(:hover,:focus-visible) {color:#ff9d98;background:#502f32}
+.dark #deleteCanvasDialog {background:var(--glass),#242529;box-shadow:var(--rim),0 20px 64px #0005}
+.dark #deleteCanvasDialog::backdrop {background:#05050670}
 .createCanvas .thumbnail {border:1.5px dashed #8b8e955e;background:transparent;box-shadow:none}
 .createCanvas .thumbnail > svg {width:36px;height:36px;stroke:currentColor;stroke-width:1.2;filter:none}
 .createCanvas:hover .thumbnail {box-shadow:none;background:#80848c0a;color:var(--blue);border-color:var(--blue)}

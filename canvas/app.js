@@ -10,12 +10,13 @@ import {
   frames,
   numbered,
   readWorkspace,
+  removeCanvas,
   removeFrame,
-} from './workspace.js?v=9412975d5865';
-import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js?v=9412975d5865';
-import { createLibrary } from './library.js?v=9412975d5865';
-import { createInspector } from './inspector.js?v=9412975d5865';
-import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=9412975d5865';
+} from './workspace.js?v=a41c0188cf8d';
+import { cloneNodes, groupLabel, oneGroup, pruneGroups } from './selection.js?v=a41c0188cf8d';
+import { createLibrary } from './library.js?v=a41c0188cf8d';
+import { createInspector } from './inspector.js?v=a41c0188cf8d';
+import { Board, applyTag, escapeText, layoutPNG, photoUrl } from './board.js?v=a41c0188cf8d';
 import {
   aspect,
   clamp,
@@ -33,7 +34,7 @@ import {
   palette,
   roles,
   validateScene,
-} from '../scene.js?v=9412975d5865';
+} from '../scene.js?v=a41c0188cf8d';
 
 const $ = (s) => document.querySelector(s);
 const icon = (name) => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -50,6 +51,7 @@ let toastTimer,
   importing = 0;
 let canvases = [],
   current,
+  legacyDraftId,
   scene = createCanvas('Canvas 01').scene;
 let past = [],
   future = [];
@@ -348,13 +350,17 @@ function saveStatus(status){
 const disk=autosave(saveStatus);
 const account={visible:()=>!!document.querySelector('dialog[open]')};
 function rememberView() {
+  if (!current) return;
   current.pos = viewport();
   current.penPoints = board.penPoints.length ? structuredClone(board.penPoints) : undefined;
+}
+function workspaceState() {
+  return { version: 2, canvases, current: current?.id ?? null, pending, ui:prefs };
 }
 function persist(changed = true, id = current?.id) {
   if (!loaded) return;
   if (!board.drag) rememberView();
-  disk.save({ version: 2, canvases, current: current.id, pending, ui:prefs }, changed ? id : null);
+  disk.save(workspaceState(), changed ? id : null);
 }
 let viewTimer;
 function viewChanged() {
@@ -385,7 +391,7 @@ function commit(group = false, originalView = null) {
   board.draw();
 }
 
-function openCanvas(canvas) {
+function openCanvas(canvas = null) {
   close();
   board.cancel();
   board.penPoints = [];
@@ -395,16 +401,16 @@ function openCanvas(canvas) {
   board.selected = null;
   board.last = null;
   current = canvas;
-  if (!prefs.home && !prefs.open.includes(canvas.id)) prefs.open.push(canvas.id);
-  scene = board.scene = current.scene;
-  if (!histories.has(current.id)) histories.set(current.id, { past: [], future: [] });
-  ({ past, future } = histories.get(current.id));
+  if (canvas && !prefs.home && !prefs.open.includes(canvas.id)) prefs.open.push(canvas.id);
+  scene = board.scene = current?.scene ?? createCanvas(nextName()).scene;
+  if (current && !histories.has(current.id)) histories.set(current.id, { past: [], future: [] });
+  ({ past, future } = histories.get(current?.id) ?? { past: [], future: [] });
   detachDeletedRender();
   assignFrameOwners(scene);
   saved = snapshot();
   board.fit();
-  restoreView(current.pos);
-  if (current.penPoints?.length) {
+  restoreView(current?.pos);
+  if (current?.penPoints?.length) {
     board.penPoints = structuredClone(current.penPoints);
     board.tool = 'pen';
     board.draw();
@@ -454,7 +460,24 @@ function fitTabs() {
 new ResizeObserver(fitTabs).observe($('.canvases'));
 
 const home = $('#canvasHome'), homeTab = $('#homeTab'), theme = $('#theme');
-const showFiles = createLibrary(home, switchCanvas, () => $('#new').click());
+const showFiles = createLibrary(home, switchCanvas, () => $('#new').click(), deleteCanvas);
+function deleteCanvas(canvas) {
+  if (!prefs.home || !canvases.includes(canvas)) return false;
+  const next = removeCanvas(workspaceState(), canvas.id);
+  if (!next) {
+    message('Wait for this canvas to finish generating before deleting it.');
+    return false;
+  }
+  canvases = next.canvases;
+  prefs = next.ui;
+  if (legacyDraftId === canvas.id) prefs.dismissedDraft = canvas.id;
+  histories.delete(canvas.id);
+  if (current === canvas) openCanvas(canvases.find(c => c.id === next.current));
+  else updateTabs();
+  persist(true, canvas.id);
+  disk.flush();
+  return true;
+}
 function applyTheme() {
   document.documentElement.classList.toggle('dark',prefs.dark);
   theme.setAttribute('aria-checked',String(prefs.dark));
@@ -1466,7 +1489,7 @@ for (const pane of document.querySelectorAll('.glass,#panel,#historyPanel')) {
   pane.addEventListener('pointerleave', () => pane.style.removeProperty('--glint'));
 }
 
-import {autosave, example, importImage} from './local.js?v=9412975d5865';
+import {autosave, example, importImage} from './local.js?v=a41c0188cf8d';
 const exampleDialog=$('#sample');
 $('#see').onclick=()=>exampleDialog.showModal();
 exampleDialog.onclick=e=>{if(e.target===exampleDialog || e.target.closest('button'))exampleDialog.close()};

@@ -1,5 +1,5 @@
-import { animateCloud, randomStream, paintingMotion } from './cloud.js?v=9412975d5865';
-import { installRotation, sampleArt, paintingBox } from './rotation.js?v=9412975d5865';
+import { animateCloud, randomStream, paintingMotion } from './cloud.js?v=a41c0188cf8d';
+import { installRotation, sampleArt, paintingBox } from './rotation.js?v=a41c0188cf8d';
 
 // National Gallery of Art, Washington. Focus is measured in image widths
 // so the eye line stays put when the welcome window changes aspect ratio.

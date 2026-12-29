@@ -1,4 +1,4 @@
-import { expandGroups, regroup } from './selection.js?v=9412975d5865';
+import { expandGroups, regroup } from './selection.js?v=a41c0188cf8d';
 import {
   center,
   objectFrame,
@@ -8,8 +8,8 @@ import {
   project,
   rotate,
   rotatedBounds,
-} from '../geometry.js?v=9412975d5865';
-import { groupOf, isLight } from '../scene.js?v=9412975d5865';
+} from '../geometry.js?v=a41c0188cf8d';
+import { groupOf, isLight } from '../scene.js?v=a41c0188cf8d';
 
 // The tolerance is in screen pixels, approximately one rendered stroke.
 // Sampling affects only contact tests. The actual Bézier paths never change.

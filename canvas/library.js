@@ -1,6 +1,6 @@
-import {frames} from './workspace.js?v=9412975d5865';
-import {itemMarkup,photoUrl} from './board.js?v=9412975d5865';
-import {objectFrame, pixelBox, frameBox} from '../geometry.js?v=9412975d5865';
+import {frames} from './workspace.js?v=a41c0188cf8d';
+import {itemMarkup,photoUrl} from './board.js?v=a41c0188cf8d';
+import {objectFrame, pixelBox, frameBox} from '../geometry.js?v=a41c0188cf8d';
 
 // Render small, read-only previews. No board listeners, account operations or
 // saved bitmap copies are needed. A generated frame shows its latest image.
@@ -37,9 +37,27 @@ export function canvasPreview(canvas, index) {
   return `<svg viewBox="${x} ${y} ${w} ${h}" aria-hidden="true">${content.join('')}</svg>`;
 }
 
-export function createLibrary(section,open,create) {
+export function createLibrary(section,open,create,remove) {
   const grid=section.querySelector('#canvasGrid'), search=section.querySelector('input');
   const empty=section.querySelector('#noResults');
+  const dialog=section.querySelector('#deleteCanvasDialog');
+  function confirmRemoval(canvas,card) {
+    // Keep the canvas identity even if the grid refreshes during generation.
+    dialog.querySelector('bdi').textContent=canvas.name;
+    dialog.returnValue='';
+    dialog.onclose=()=>{
+      dialog.onclose=null;
+      if(dialog.returnValue!=='delete')return;
+      const index=[...grid.children].indexOf(card);
+      if(!remove(canvas))return;
+      const next=grid.children[index];
+      const focus=next && !next.hidden ? next.querySelector('.fileTile') :
+        grid.querySelector('[data-thumbnail]:not([hidden]) .fileTile') || grid.querySelector('.createCanvas:not([hidden])');
+      (focus || search).focus({preventScroll:true});
+    };
+    dialog.showModal();
+  }
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close('cancel');};
   let entries=[];
   const previews=new IntersectionObserver(changes=>{
     for(const change of changes) if(change.isIntersecting) {
@@ -58,16 +76,16 @@ export function createLibrary(section,open,create) {
       card.hidden=!entries[card.dataset.thumbnail].name.toLocaleLowerCase().includes(q);
       if(!card.hidden)count++;
     }
-    empty.hidden=count>0;
+    empty.hidden=!q || count>0;
   }
   search.oninput=filter;
   search.onkeydown=e=>{
     if(e.key==='Escape'){search.value='';filter();}
-    if(e.key==='Enter' && search.value.trim()) grid.querySelector('[data-thumbnail]:not([hidden])')?.click();
+    if(e.key==='Enter' && search.value.trim()) grid.querySelector('[data-thumbnail]:not([hidden]) .fileTile')?.click();
   };
   return (canvases,ids,reset=false)=>{
     previews.disconnect();
-    if(reset)search.value='';
+    if(reset || !canvases.length)search.value='';
     entries=canvases.slice().reverse();
     const add=document.createElement('button');
     add.className='fileTile createCanvas';
@@ -75,16 +93,23 @@ export function createLibrary(section,open,create) {
     add.onclick=create;
     grid.replaceChildren(add);
     for(const [i,canvas] of entries.entries()) {
-      const card=document.createElement('button');
-      card.className='fileTile';
+      const card=document.createElement('div');
+      card.className='canvasFile';
       card.dataset.thumbnail=i;
-      card.setAttribute('aria-label','Open '+canvas.name);
-      card.innerHTML='<span class="thumbnail"></span><strong></strong><small></small>';
-      card.title=canvas.name;
-      card.querySelector('strong').textContent=canvas.name;
+      // Sibling controls keep a click on the trash button from opening the file.
+      card.innerHTML=`<button class="fileTile"><span class="thumbnail"></span><strong></strong><small></small></button>
+        <button class="deleteCanvas glass" aria-haspopup="dialog" title="Delete canvas">
+          <svg aria-hidden="true"><use href="#trash"/></svg>
+        </button>`;
+      const tile=card.querySelector('.fileTile'), trash=card.querySelector('.deleteCanvas');
+      tile.setAttribute('aria-label','Open '+canvas.name);
+      tile.title=canvas.name;
+      trash.setAttribute('aria-label','Delete '+canvas.name);
+      tile.querySelector('strong').textContent=canvas.name;
       const n=frames(canvas.scene).length;
       card.querySelector('small').textContent=n+(n===1?' frame':' frames')+(ids.includes(canvas.id)?' · Open':'');
-      card.onclick=()=>open(canvas);
+      tile.onclick=()=>open(canvas);
+      trash.onclick=()=>confirmRemoval(canvas,card);
       grid.append(card);
       previews.observe(card);
     }
