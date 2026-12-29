@@ -13,19 +13,12 @@ export function getValue(item, key, scene) {
   if (key==='w'||key==='diameter') return round(item.w*scene.width);
   if (key==='h') return round(item.h*scene.height);
   if (['color','power','softness'].includes(key)) return item[key];
-  if (key==='radius' && isMod(item) && item.paint?.radius == null) return 14;
   return appearance(item)[key];
 }
 
 export function setValue(item,key,value,scene) {
   if (['w','h'].includes(key)) {
-    // A Mod's dimensions are coupled, just like dragging a photo corner.
-    const size = value/(key==='w' ? scene.width : scene.height);
-    if (isMod(item)) {
-      const other = key==='w' ? 'h' : 'w';
-      item[other] *= size/item[key];
-    }
-    item[key] = size;
+    item[key] = value/(key==='w' ? scene.width : scene.height);
   } else if (key==='diameter') setLightSize(item,scene,value);
   else if (['color','power','softness'].includes(key)) item[key] = value;
   else {
@@ -62,18 +55,18 @@ function colorSection(key) {
 }
 function template(nodes) {
   const single=nodes.length===1 ? nodes[0] : null, first=nodes[0];
-  const mod=nodes.every(isMod), light=nodes.every(isLight);
-  const shape=nodes.every(o=>!isMod(o) && !(isLight(o)&&o.type==='point'));
-  const corners=nodes.every(o=>o.type==='box'||isMod(o));
-  const title=single ? mod ? 'Mod' : light ? 'Light' : kinds[first.type] :
+  const light=nodes.every(isLight);
+  const shape=nodes.every(o=>!(isLight(o)&&o.type==='point'));
+  const corners=nodes.every(o=>o.type==='box');
+  const title=single ? light ? 'Light' : kinds[first.type] :
     (oneGroup(nodes) ? 'Group' : 'Selection')+' · '+nodes.length;
-  const symbol=single ? mod ? 'mod' : light ? 'light' : first.type==='point' ? 'ellipse' : first.type : 'frame';
+  const symbol=single ? light ? 'light' : first.type==='point' ? 'ellipse' : first.type : 'frame';
   const sizes=single && single.type!=='point';
   return `<button type="button" class="propTitle" aria-expanded="true" aria-controls="propBody">
       ${icon(symbol)}<strong>${title}</strong>${icon('chevron')}</button>
     <div id="propBody">
       <section>
-        ${sizes ? `<div class="propRow dimensions">${field('w','','W')}${mod ? icon('link') : ''}${field('h','','H')}</div>` : ''}
+        ${sizes ? `<div class="propRow dimensions">${field('w','','W')}${field('h','','H')}</div>` : ''}
         ${single && light && single.type==='point' ? `<div class="propRow"><span>Diameter</span>${field('diameter','px')}</div>` : ''}
         ${slider('opacity')}
         ${corners ? `<div class="propRow"><span>Corner radius</span>${field('radius','px')}</div>` : ''}
@@ -98,7 +91,7 @@ export function createInspector(root, board, commit) {
     root.querySelector('#propBody').hidden=value;
   }
   function refresh() {
-    const nodes=board.selection;
+    const nodes=board.selection.filter(node=>!isMod(node));
     if (!nodes.length || board.tool!=='select') {
       root.hidden=true;
       signature='';
@@ -144,7 +137,7 @@ export function createInspector(root, board, commit) {
       if (!Number.isFinite(field.valueAsNumber)) return;
       value=clamp(field.valueAsNumber,+field.min,+field.max);
     }
-    for(const o of board.selection) setValue(o,key,value,board.scene);
+    for(const o of board.selection) if (!isMod(o)) setValue(o,key,value,board.scene);
     commit(batch===field);
     batch=field;
   });
@@ -163,7 +156,7 @@ export function createInspector(root, board, commit) {
   root.addEventListener('click',e=>{
     if(e.target.closest('.propTitle')) fold(!collapsed);
     if(e.target.closest('.propReset')) {
-      for(const o of board.selection) delete o.paint;
+      for(const o of board.selection) if (!isMod(o)) delete o.paint;
       batch=null;
       commit();
     }

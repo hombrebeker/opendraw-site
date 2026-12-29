@@ -13,18 +13,6 @@
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
-      <defs>
-        <linearGradient id="tabGlass" x2=".25" y2="1">
-          <stop stop-color="#fff" stop-opacity=".96" />
-          <stop offset=".7" stop-color="#fff" stop-opacity=".48" />
-          <stop offset="1" stop-color="#fff" stop-opacity=".74" />
-        </linearGradient>
-        <linearGradient id="tabEdge">
-          <stop stop-color="white" stop-opacity=".65" />
-          <stop offset=".58" stop-color="#fff" />
-          <stop offset="1" stop-color="#fff" stop-opacity=".87" />
-        </linearGradient>
-      </defs>
       <symbol id="download" viewBox="0 0 24 24">
         <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
       </symbol>
@@ -125,15 +113,11 @@
         </button>
         <a href="/" id="home" title="Back to OpenDraw"><img id="webMark" src="/opendraw-icon.png" width="36" height="36" alt="OpenDraw" /></a>
         <div class="identity">
-          <span>Canvas demo</span>
+          <span>OpenDraw</span>
           <button id="saveState" role="status" data-state="loading" title="Opening local workspace">
             Opening…
           </button>
         </div>
-        <button class="glass" id="theme" role="switch" aria-label="Dark mode" aria-checked="false" title="Switch to dark mode">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1.8v2.7m0 15v2.7M1.8 12h2.7m15 0h2.7M4.8 4.8l1.9 1.9m10.6 10.6 1.9 1.9m0-14.4-1.9 1.9M6.7 17.3l-1.9 1.9"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A9.2 9.2 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg>
-        </button>
       </div>
       <div class="canvases glass" role="tablist" aria-label="Canvases">
         <button id="homeTab" role="tab" aria-controls="canvasHome" title="Home" aria-label="Home">
@@ -150,6 +134,10 @@
         </button>
       </div>
       <div class="actions right">
+        <button class="glass" id="theme" role="switch" aria-label="Dark mode" aria-checked="false" title="Switch to dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1.8v2.7m0 15v2.7M1.8 12h2.7m15 0h2.7M4.8 4.8l1.9 1.9m10.6 10.6 1.9 1.9m0-14.4-1.9 1.9M6.7 17.3l-1.9 1.9"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A9.2 9.2 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg>
+        </button>
         <button id="help" title="Using the canvas" aria-label="Using the canvas" class="glass">?</button>
         <button id="see" class="glass" title="View example render" aria-label="View example render"><svg><use href="#photo" /></svg><span>Example render</span></button>
       </div>
@@ -167,15 +155,7 @@
           >
             <span></span><svg><use href="#sliders" /></svg>
           </button>
-          <form class="dock">
-            <svg class="cradle" viewBox="0 0 201 60" preserveAspectRatio="none" aria-hidden="true">
-              <path
-                d="M0 0 C45 0 31 59 77 59 H168 Q200 59 200 27 V-20 Q200 0 181 0 Z"
-                fill="url(#tabGlass)"
-                stroke="url(#tabEdge)"
-                stroke-width="1"
-              />
-            </svg>
+          <form class="dock glass">
             <button
               type="button"
               class="imageType"
@@ -188,7 +168,7 @@
             </button>
             <button
               type="submit"
-              class="generate glass"
+              class="generate"
               disabled
               title="Export sketch as PNG (⌘ / Ctrl + Enter)"
             >
@@ -325,7 +305,7 @@
 <dialog id="guide" class="demoDialog" aria-label="Using the canvas">
   <article><section>
     <h2>Try the canvas</h2>
-    <p>Drag the boat or move the light. Select a drawing to edit its tag. Drag the dot on Monet’s painting to change what it influences.</p>
+    <p>Drag the boat or move the light. Select a drawing to edit its tag. Drag the dot on Monet’s painting to connect it. Drag the arrowhead to a new target, or drop it on empty canvas outside a frame to disconnect.</p>
     <p>Use the pencil to draw, then switch to the pointer and select your shape. Tap the plus to describe it. Drop a photo to create a Mod.</p>
     <p>Export a sketch as a PNG, or add a blank canvas with the plus at the top. Changes and imported images stay in this browser.</p>
     <p>This demo is for drawing. The Mac app adds image generation.</p>

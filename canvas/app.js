@@ -161,7 +161,7 @@ function controls(layout) {
     let space = box.w;
     const bottom = box.y + box.h;
     for (const b of board.freeBounds) {
-      if (b.y >= bottom + 60 || b.y + b.h <= bottom || b.x >= box.x + box.w) continue;
+      if (b.y >= bottom + 64 || b.y + b.h <= bottom + 12 || b.x >= box.x + box.w) continue;
       space = Math.min(space, box.x + box.w - b.x - b.w - 16);
     }
     frameControls.classList.toggle('narrow', space < 261);
@@ -1169,7 +1169,7 @@ function setModImage(mod, file, aspect) {
   if (mod.autoRole || (mod.role === 'Other' && !mod.roleDetail?.trim())) mod.role = board.modRole(mod.target);
   board.selected = mod.id;
   commit();
-  openPanel(mod.id, board.nodes.get(mod.id));
+  if (!panel.hidden && panel.querySelector('[data-mod]')?.dataset.mod === mod.id) openPanel(mod.id, board.nodes.get(mod.id));
 }
 
 async function importPhotos(files, drop = null, edit = null) {

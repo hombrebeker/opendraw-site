@@ -68,6 +68,7 @@ import { photoUrl } from './local.js';
 export { photoUrl };
 const blue = '#4182ff';
 const linkHint = 'Drag to a subject, Mod, frame name or blank space in a frame';
+const rewireHint = 'Drag to reconnect · Drop outside the frame to disconnect';
 const defaults = () => ({ color: '#ffba46', power: 75, softness: 60 });
 export function applyTag(item, tag, frame) {
   item.tag = tag;
@@ -215,14 +216,32 @@ function strokeToItem(type, pts, f) {
   return item;
 }
 
+// Frame links follow the Mod, even for old files with an interior drop point.
+// Leave room for rounded corners and aim straight into the chosen edge.
+export function frameEndpoint(frame, source, cardWidth = 0) {
+  const {x,y,w,h} = frame;
+  const dx = source.x - (x + w/2), dy = source.y - (y + h/2);
+  const margin = Math.min(w * .04, h * .075, 26) + 10;
+  if (Math.abs(dx) - w/2 >= Math.abs(dy) - h/2) {
+    const pad = Math.min(h/2, margin);
+    return {x: dx < 0 ? x : x+w, y: clamp(source.y,y+pad,y+h-pad), vertical:false};
+  }
+  const pad = Math.min(w/2, margin);
+  // Approach a horizontal edge from beside the card, clear of its caption.
+  const reach = cardWidth ? cardWidth/2 + 26 : 0;
+  const approach = source.x + (dx <= 0 ? reach : -reach);
+  return {x: clamp(approach,x+pad,x+w-pad), y: dy < 0 ? y : y+h, vertical:true};
+}
+
 function arrow(from, to, color, side, over) {
-  const sign = to.x < from.x ? -1 : 1;
-  const bend = clamp(Math.abs(to.x - from.x) * 0.45, 30, 168);
-  const path = `M${from.x} ${from.y} C${from.x + bend * side} ${from.y},${to.x - bend * sign} ${to.y} ${to.x - 3 * sign} ${to.y}`;
+  const dx = to.vertical ? 0 : (to.x < from.x ? -1 : 1);
+  const dy = to.vertical ? (to.y < from.y ? -1 : 1) : 0;
+  const bend = clamp(Math.abs(to.vertical ? to.y - from.y : to.x - from.x) * 0.45, 18, 168);
+  const path = `M${from.x} ${from.y} C${from.x + bend * side} ${from.y},${to.x - bend * dx} ${to.y - bend * dy} ${to.x - 3 * dx} ${to.y - 3 * dy}`;
   return `<g pointer-events="none">
     <path d="${path}" stroke="white" stroke-opacity=".88" stroke-width="4.5" fill="none"/>
     <path d="${path}" stroke="${color}" stroke-width="${over ? 2.6 : 2}" fill="none"/>
-    <path transform="translate(${to.x} ${to.y}) scale(${sign} 1)" d="M-10 -5.5 0 0 -10 5.5" fill="${color}" stroke="${color}" stroke-width="1.8"/>
+    <path transform="translate(${to.x} ${to.y}) rotate(${dy ? 90 * dy : dx < 0 ? 180 : 0})" d="M-10 -5.5 0 0 -10 5.5" fill="${color}" stroke="${color}" stroke-width="1.8"/>
   </g>`;
 }
 
@@ -316,7 +335,7 @@ function cardMarkup(p, image, index, side, selected, hot, owner, scale) {
   const controls = `<g class="action" data-edit="${p.id}" color="${ink}" ${Math.abs(p.rotation) > 90 ? `transform="rotate(180 ${center(b).x} ${b.y + b.h - 15})"` : ''}>
       <rect x="${b.x}" y="${b.y + b.h - 31}" width="${b.w}" height="31" fill="${selected && owner ? 'white' : 'transparent'}" rx="8"/>
       ${b.w > 47 ? svgIcon(p.target ? 'link' : 'mod', b.x + 9, b.y + b.h - 22, 14) : ''}
-      <title>${escapeText(text || 'Edit Mod')}</title>
+      <title>Edit Mod${text ? ' · ' + escapeText(text) : ''}</title>
       <foreignObject x="${b.x + 28}" y="${b.y + b.h - 30}" width="${Math.max(0, b.w - 51)}" height="30" pointer-events="none">
         <div xmlns="http://www.w3.org/1999/xhtml" class="modLabel">${escapeText(label)}</div>
       </foreignObject>
@@ -839,8 +858,8 @@ export class Board {
       H = this.svg.clientHeight;
     if (!W || !H) return;
     const compact = H < 580;
-    const top = compact ? 86 : W < 660 ? 104 : 122;
-    const bottom = W <= 700 ? (compact ? 155 : 186) : compact ? 124 : 169;
+    const top = W <= 550 ? (compact ? 135 : 150) : compact ? 86 : W < 660 ? 112 : 122;
+    const bottom = W <= 700 ? (compact ? 155 : 186) : compact ? 148 : 169;
     const available = Math.max(100, H - top - bottom);
     const width = W - (W < 650 ? 42 : W < 1000 ? 60 : 128);
     const a = aspect(this.scene.ratio);
@@ -998,6 +1017,7 @@ export class Board {
       })
       .join('');
     const arrows = [],
+      tips = [],
       outlines = [],
       cards = [];
     const links = [
@@ -1039,13 +1059,15 @@ export class Board {
       } else if (live) to = wire.tip;
       else if (dest === 'frame') {
         const target = layout.find((e) => e.frame.frameId === p.targetFrame)?.box || f;
-        to = p.anchor
-          ? { x: target.x + p.anchor[0] * target.w, y: target.y + p.anchor[1] * target.h }
-          : {
-              x: b.x < target.x ? target.x : target.x + target.w,
-              y: clamp(center(b).y, target.y, target.y + target.h),
-            };
+        if (isMod(p)) to = frameEndpoint(target, center(b), bounds(p).w);
+        else if (p.anchor)
+          to = {x:target.x+p.anchor[0]*target.w, y:target.y+p.anchor[1]*target.h};
+        else to = {
+          x: b.x < target.x ? target.x : target.x + target.w,
+          y: clamp(center(b).y, target.y, target.y + target.h),
+        };
       }
+      if (live && wire.rewire) to = wire.tip;
       const side = live ? wire.side : to && rotate(to, center(b), -p.rotation).x < center(b).x ? -1 : 1;
       const from = rotate(
         {
@@ -1060,6 +1082,17 @@ export class Board {
       );
       if (showLine && to && distance(from, to) > 7) {
         arrows.push(arrow(from, to, color, from.x < center(b).x ? -1 : 1, live));
+        // A separate, constant-size hit area keeps the line click-through.
+        // Remove all tip targets during a drag so pin() sees the art beneath.
+        if (isMod(p) && !wire && !active && !this.space && this.tool === 'select' && !this.editPath) {
+          const offset = dest === 'frame' ? 0 : (to.x < from.x ? 5 : -5);
+          tips.push(`<g class="wireEnd" data-node="${p.id}" data-port="${p.id}" data-rewire="${side}"
+            transform="translate(${to.x+offset} ${to.y})" aria-label="Reconnect Mod ${i + 1}">
+            <title>${rewireHint}</title>
+            <circle r="14" fill="transparent"/>
+            <circle class="wireGrip" r="10" stroke="${color}" stroke-width="1.6" fill="${color}" fill-opacity=".12"/>
+          </g>`);
+        }
         if (dest === 'frame' && !live)
           arrows.push(
             `<circle cx="${to.x}" cy="${to.y}" r="5" fill="${color}" stroke="white" stroke-width="1.5" pointer-events="none"/>`
@@ -1088,7 +1121,7 @@ export class Board {
     const obstacles = [
       ...layout.flatMap(({ box: f, output }) => [
         { x: f.x, y: f.y - 50, w: f.w, h: 45 },
-        { x: f.x + f.w - Math.min(275, f.w), y: f.y + f.h, w: Math.min(275, f.w), h: 60 },
+        { x: f.x + f.w - Math.min(275, f.w), y: f.y + f.h, w: Math.min(275, f.w), h: 64 },
         ...(output ? [{ x: output.x, y: output.y - 39, w: output.w, h: output.h + 92 }] : []),
       ]),
       ...photos.map(bounds),
@@ -1124,6 +1157,7 @@ export class Board {
       ...outlines,
       this.selectionMarkup(),
       this.penMarkup(),
+      ...tips,
       this.commentMarkup(),
     ].join('');
     this.hooks.penUI(this.tool === 'pen', Boolean(this.editPath), this.penPoints.length, this.penRedo.length);
@@ -1146,11 +1180,16 @@ export class Board {
       p.y + this.svg.getBoundingClientRect().top
     );
     const source = this.node(this.link.id);
+    this.link.detach = false;
     if (!source || !this.svg.contains(hit)) return null;
     const paper = this.frameAt(p, hit);
     this.link.targetFrame = paper?.frameId;
     if (paper && hit.closest('[data-dimensions]')) return 'frame';
-    const node = hit?.closest('[data-node]')?.dataset.node;
+    const node = hit.closest('[data-node]')?.dataset.node;
+    if (this.link.rewire && node === source.id) {
+      this.link.detach = true;
+      return null;
+    }
     const target = connectionTarget(
       this.scene,
       source,
@@ -1159,18 +1198,25 @@ export class Board {
       this.view,
       modifiers.metaKey || modifiers.ctrlKey
     );
+    // An invalid target (e.g. a cyclic connection), an overlay or a pointer
+    // released outside the window should never erase the original connection.
+    this.link.detach = this.link.rewire && !target && !paper && hit === this.svg;
     return target || (!node && paper ? 'frame' : null);
   }
   aim(p, modifiers) {
     this.link.tip = p;
+    const wasDetaching = this.link.detach;
     const target = this.pin(p, modifiers);
-    if (target === this.link.target) return;
+    if (target === this.link.target && wasDetaching === this.link.detach) return;
     this.link.target = target;
     const groups = groupMembers([...this.scene.items, ...this.scene.photos]);
-    const key = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl';
-    this.hooks.hint(
-      groups.has(target) ? `${groupLabel(this.scene, groups, target)} · Hold ${key} for one object` : linkHint
-    );
+    let text = this.link.rewire ? rewireHint : linkHint;
+    if (this.link.detach) text = 'Release to disconnect · Esc to cancel';
+    else if (groups.has(target)) {
+      const key = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl';
+      text = `${groupLabel(this.scene, groups, target)} · Hold ${key} for one object`;
+    }
+    this.hooks.hint(text);
   }
   modRole(target) {
     const subject = this.node(target) || this.scene.groupTags.find((g) => g.id === target);
@@ -1180,7 +1226,7 @@ export class Board {
     if (target === 'frame' && frameId) source.targetFrame = frameId;
     else delete source.targetFrame;
     source.target = target;
-    source.anchor = target === 'frame' ? anchor : null;
+    source.anchor = target === 'frame' && !isMod(source) ? anchor : null;
     if (source.autoRole && target) source.role = this.modRole(target);
     else if (isMod(source) && source.type !== 'mod') {
       if (target === 'frame' && source.role === 'Appearance') source.role = 'Style';
@@ -1189,14 +1235,18 @@ export class Board {
     this.hooks.change();
   }
   finishLink(p, modifiers) {
-    const { id } = this.link;
     const target = this.pin(p, modifiers);
-    const paper = findFrame(this.scene, this.link.targetFrame) || this.scene;
+    const { id, detach, targetFrame } = this.link;
+    const paper = findFrame(this.scene, targetFrame) || this.scene;
+    const source = this.node(id);
     this.link = null;
     this.hooks.hint('');
-    if (target) {
+    if (detach) {
+      this.selected = id;
+      this.setTarget(source, null);
+      this.hooks.message?.('Mod disconnected.', 1800);
+    } else if (target) {
       const b = frameBox(this.scene, this.view, paper);
-      const source = this.node(id);
       if (isMod(source)) {
         this.selected = source.id;
         const group = groupMembers([...this.scene.items, ...this.scene.photos]).has(target);
@@ -1273,7 +1323,7 @@ export class Board {
     const item = this.node(id);
     const selecting = !pan && this.tool === 'select';
     const onHandle = grip || start.corner;
-    if (selecting && item && e.shiftKey && !onHandle) {
+    if (selecting && item && e.shiftKey && !onHandle && !port) {
       const toggled = expandGroups(this.scene, [item]);
       const current = new Set(this.selection);
       const removing = current.has(item);
@@ -1325,15 +1375,16 @@ export class Board {
       };
     } else if (selecting && port) {
       const b = this.nodes.get(id);
-      this.selected = id;
-      this.tool = 'select';
+      const rewire = Boolean(port.dataset.rewire);
+      if (!rewire) this.selected = id;
       this.link = {
-        id,
+        id, rewire,
         tip: p,
-        side: rotate(p, center(b), -this.node(id).rotation).x < center(b).x ? -1 : 1,
+        side: rewire ? Number(port.dataset.rewire) :
+          rotate(p, center(b), -this.node(id).rotation).x < center(b).x ? -1 : 1,
       };
       this.drag = { ...start, type: 'link' };
-      this.hooks.hint(linkHint);
+      this.hooks.hint(rewire ? rewireHint : linkHint);
     } else if (selecting && edit) {
       this.selected = id;
       this.tool = 'select';
@@ -1562,6 +1613,7 @@ export class Board {
     }
     if (d.type === 'link') {
       if (distance(p, d.start) > 4) this.finishLink(p, e);
+      else if (this.link?.rewire) this.cancel();
       return;
     }
     if (d.type === 'pan') this.hooks.viewChanged?.();
@@ -1594,8 +1646,7 @@ export class Board {
         this.hooks.change();
       } else if (d.type === 'move') {
         this.tagFocus = d.id;
-        if (isMod(this.node(d.id))) this.hooks.edit(d.id, p);
-        else if (this.last?.id === d.id && Date.now() - this.last.time < 420) {
+        if (this.last?.id === d.id && Date.now() - this.last.time < 420) {
           if (this.node(d.id).type === 'pen') this.editPen(d.id);
           else this.hooks.edit(d.id, p);
         }

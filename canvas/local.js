@@ -74,6 +74,6 @@ export function example(){
       {id:'sun',type:'point',tag:'Light',x:.803,y:.247,rotation:0,w:.12,h:.12*16/9,color:'#ffb63c',softness:70,power:85,note:'Warm morning sun'}
     ],
     photos:[{id:'monet',type:'mod',file:exampleFile,role:'Setting',roleDetail:'Water lilies at dawn',rotation:0,ink:0,ownerFrame:null,
-      x:mobile?.22:-.28,y:mobile?-.72:.5,aspect:1.24,w:mobile?.4:.26,h:(mobile?.4:.26)*16/9/1.24,target:'frame',anchor:mobile?[.40,.27]:[.095,.315]}]
+      x:mobile?.22:-.28,y:mobile?-.72:.5,aspect:1.24,w:mobile?.4:.26,h:(mobile?.4:.26)*16/9/1.24,target:'frame',anchor:null}]
   }};
 }

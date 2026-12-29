@@ -159,8 +159,12 @@ header {
   padding: 21px var(--edge);
   z-index: 3;
   pointer-events: none;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr);
+  column-gap: clamp(8px,1.6vw,26px);
 }
+header .brand {justify-self:start}
+header .right {justify-self:end}
 header > * {
   pointer-events: auto;
 }
@@ -214,12 +218,9 @@ header > * {
   background: currentColor;
 }
 .canvases {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  min-width: 0;
   padding: 4px;
   gap: 3px;
-  max-width: calc(100vw - 724px);
 }
 #tabs {
   display: flex;
@@ -308,6 +309,7 @@ header > * {
 }
 /* The white lens glides between choices inside a frosted track. */
 .canvases,
+.dock,
 #tools {
   isolation: isolate;
   background: var(--glass), #d8d9dc4d;
@@ -451,6 +453,10 @@ main {
 #drawing .tag:hover {
   filter: drop-shadow(0 3px 6px #0e172933);
 }
+#drawing .wireEnd { cursor: grab; }
+#drawing .wireGrip { opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+#drawing .wireEnd:hover .wireGrip { opacity: 1; }
+@media (pointer: coarse) { #drawing .wireEnd > circle:first-of-type { r: 18; } }
 #drawing .portDot {
   transition: r 0.15s;
 }
@@ -804,11 +810,10 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
 }
 .dock {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 12px);
   right: 0;
   width: max-content;
-  height: 60px;
-  padding-right: 8px;
+  padding: 7px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -863,42 +868,31 @@ main:has(.frameName:not([hidden])) .focused .frameTitle text {
 .frameControls.mini .imageType svg:last-child {
   display: none;
 }
-.frameControls.narrow .imageType {
-  background: #ffffffa6;
-  box-shadow: var(--lens);
-}
-.frameControls.narrow .cradle {
-  display: none;
-}
 .frameControls.narrow .dock {
-  padding-right: 0;
+  padding: 5px;
+  gap: 3px;
+}
+.frameControls.narrow .imageType {
+  padding: 0 7px;
+}
+.frameControls.mini .imageType {
+  padding: 0;
+  width: 38px;
 }
 .frameControls.micro .imageType {
   width: 30px;
   height: 30px;
 }
-.frameControls.mini .imageType {
-  padding: 0 10px;
-}
 
-.cradle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: calc(100% + 68px);
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 7px 14px #2425290b);
-}
 .generate {
   position: relative;
   min-width: 128px;
-  height: 42px;
+  height: 38px;
   color: #17181b;
   font-weight: 630;
   font-size: 14px;
   letter-spacing: -0.3px;
-  background: var(--glass), #ffffffba;
+  background: linear-gradient(168deg, #fff 38%, #ffffffed);
   box-shadow: var(--lens);
 }
 .generate:hover {
@@ -1470,9 +1464,6 @@ dialog button {
   }
 }
 @media (max-width: 1100px) {
-  .canvases {
-    max-width: calc(100vw - 430px);
-  }
   #addFrame span {
     display: none;
   }
@@ -1520,9 +1511,6 @@ dialog button {
   #zoom #fit {
     width: 42px;
   }
-  .canvases {
-    max-width: calc(100vw - 374px);
-  }
   #addFrame span {
     display: none;
   }
@@ -1531,24 +1519,12 @@ dialog button {
   }
 }
 @media (max-width: 730px) {
-  .brand span {
-    display: none;
-  }
-  .brand {
-    flex-direction: column;
-    gap: 1px;
-  }
-  .canvases {
-    max-width: calc(100vw - 264px);
-  }
   #saveState {
     font-size: 10px;
   }
 }
 @media (max-width: 820px) {
-  .brand {
-    gap: 3px;
-  }
+  .brand {gap:7px}
   .brand img {
     width: 31px;
     height: 31px;
@@ -1576,11 +1552,7 @@ dialog button {
     height: 34px;
     width: 34px;
   }
-  .canvases {
-    padding: 3px;
-    max-width: calc(100vw - 186px);
-    left: calc(50% - 12px);
-  }
+  .canvases {padding:3px}
   #tabs button,
   #tabs input {
     padding: 0 11px;
@@ -1677,9 +1649,6 @@ dialog button {
 .frameControls:not(.current) .generate {
   color: #575a61;
 }
-.frameControls:not(.current) .cradle {
-  opacity: 0.78;
-}
 #frameLayers {
   position: absolute;
   inset: 0;
@@ -1689,17 +1658,7 @@ dialog button {
   right: -16px;
   bottom: calc(100% + 16px);
 }
-.tiny .cradle {
-  display: none;
-}
 @media (max-width: 390px) {
-  .brand img {
-    display: none;
-  }
-  .canvases {
-    max-width: calc(100vw - 183px);
-    left: calc(50% - 18px);
-  }
   #tabs button,
   #tabs input {
     max-width: calc(100vw - 260px);
@@ -1761,10 +1720,6 @@ dialog button {
   cursor: crosshair;
 }
 @media (max-width: 355px) {
-  .canvases {
-    max-width: calc(100vw - 164px);
-    left: calc(50% - 24px);
-  }
   #tabs button,
   #tabs input {
     max-width: calc(100vw - 242px);
@@ -1865,7 +1820,6 @@ dialog button {
 #propBody .swatch {flex:1;padding:0 8px;gap:2px;}
 #propBody .measure {flex:0 0 72px}
 #propBody .dimensions .measure {flex:1}
-#propBody .dimensions svg {width:14px;height:14px;color:#777}
 #propBody input {width:100%;min-width:0;padding:0;border:none;outline:none;background:transparent;appearance:none;-webkit-appearance:none;line-height:24px;height:26px;border-radius:0;user-select:text;-webkit-user-select:text}
 #propBody input[type=number] {-moz-appearance:textfield;appearance:textfield;text-align:right;}
 #propBody input::-webkit-inner-spin-button,
@@ -1904,7 +1858,7 @@ dialog button {
 /* Workspace navigation and appearance */
 #theme {
   display:inline-flex; position:relative; isolation:isolate;
-  width:60px;height:32px;margin-left:6px; padding:3px;gap:2px;
+  width:60px;height:32px; padding:3px;gap:2px;
   flex:none;color:var(--sub);
 }
 #theme::before {
@@ -1970,19 +1924,13 @@ dialog button {
 .createCanvas .thumbnail > svg {width:36px;height:36px;stroke:currentColor;stroke-width:1.2;filter:none}
 .createCanvas:hover .thumbnail {box-shadow:none;background:#80848c0a;color:var(--blue);border-color:var(--blue)}
 @media(pointer:coarse) {#tabs .closeTab {opacity:1}}
-@media(max-width:1120px) {
-  .canvases {max-width:calc(100vw - 470px)}
-}
 @media(max-width:940px) {
   #homeTab span {display:none}
   #homeTab {width:34px;height:34px;padding:0}
-  .brand .identity {display:none}
-  .canvases {max-width:calc(100vw - 345px)}
 }
 @media(max-width:730px) {
-  .brand {flex-direction:row;gap:4px}
+  .brand {font-size:16px;gap:7px}
   #theme {margin:0}
-  .canvases {max-width:calc(100vw - 235px);left:50%}
   #tabs .canvasTab [role=tab] {padding:0 25px 0 9px;min-width:50px;max-width:max(65px,min(140px,calc(100vw - 310px)))}
   #tabs .closeTab {right:2px}
   #homeTab {height:30px;width:30px}
@@ -1995,15 +1943,19 @@ dialog button {
   .fileTile .thumbnail {border-radius:15px}
   .fileTile strong {font-size:14px;margin-top:10px}
 }
-@media(max-width:455px) {
+@media(max-width:550px) {
+  header {grid-template-columns:1fr auto;row-gap:9px;padding-top:10px;padding-bottom:6px}
+  .canvases {grid-row:2;grid-column:1/-1;justify-self:center;max-width:100%}
+  #tabs .canvasTab [role=tab] {max-width:115px}
+  #canvasHome {top:105px}
+  #inspector {top:105px;max-height:calc(100dvh - 208px)}
+  #inspector:has([aria-expanded=false]) {top:auto;bottom:117px}
+}
+@media(max-width:390px) {
   #theme {width:34px;height:34px;padding:4px}
   #theme::before,#theme[aria-checked=false] svg:first-child,#theme[aria-checked=true] svg:last-child {display:none}
-  .canvases {max-width:calc(100vw - 194px);left:calc(50% - 5px)}
-  #allCanvases {display:none}
 }
-@media(max-width:368px) {
-  #tabs .canvasTab [role=tab] {max-width:60px}
-}
+
 
 /* Dark glass stays independent of the white paper, artwork and export. */
 :root.dark {
@@ -2012,7 +1964,7 @@ dialog button {
   --rim:inset 0 1px 0 #ffffff24,inset 1px 0 0 #ffffff0d,inset -1px -1px 0 #ffffff0b,0 4px 18px #0003;
   --lens:inset 0 1px 1px #ffffff30,0 1px 6px #0002;
 }
-.dark :is(.glass,#panel,#historyPanel,#toast,#hint,#phase:not(:empty),.generate) {
+.dark :is(.glass,#panel,#historyPanel,#toast,#hint,#phase:not(:empty)) {
   --glass:linear-gradient(158deg,#36373bec,#232428e8 65%,#212225ec);
   background:var(--glass);box-shadow:var(--rim);
   color:var(--ink);backdrop-filter:blur(24px) saturate(120%);
@@ -2030,9 +1982,10 @@ dialog button {
 .dark #drawing .emptyGuide {color:#77787d}
 .dark #drawing .modCopy,.dark #drawing .modLabel {color:#34343b}
 .dark #drawing .modCopy.empty {color:#73767d}
-.dark .dock .cradle path {fill:#26272b;stroke:#393a3e}
-.dark .dock .imageType,.dark .dock .generate {color:#f9f9fb;background:linear-gradient(160deg,#44454a,#303135)}
-.dark .dock .imageType:hover,.dark .dock .generate:hover {background:#494b50}
+.dark .dock .imageType {color:#d1d2d6}
+.dark .dock .imageType[aria-expanded=true] {background:#558eed29;color:var(--blue)}
+.dark .dock .generate {color:white;background:linear-gradient(155deg,#515257,#404145)}
+.dark .dock .generate:hover {background:#53555b}
 .dark .base[aria-pressed=true] .switch {background:#518bff}
 .dark #selectionActions button,.dark .panelActions .done,.dark #finishPen {background:#45474c;color:white}
 .dark #groupTag.tagged {background:#245ace}
@@ -2077,5 +2030,5 @@ body:has(.demoDialog[open]) #drawing {pointer-events:none}
 #freshSample {position:static;border-radius:30px;background:#1b1c20;color:white;padding:12px 18px;margin:22px 0 8px;}
 #guide a {padding:12px; text-decoration:underline;}
 @media(max-width:900px){#see span{display:none}#see {width:36px;height:36px;padding:8px}}
-@media(max-width:600px){.canvases{max-width:calc(100vw - 210px);left:calc(50% - 13px)}.demoDialog section{padding:24px 19px}#saveState {max-width:52px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:600px){.demoDialog section{padding:24px 19px}}
 
